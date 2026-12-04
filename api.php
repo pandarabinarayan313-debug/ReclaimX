@@ -22,17 +22,30 @@ if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 
-// Load external config if available (recommended so secrets stay out of GitHub)
+// Load PHPMailer
+use PHPMailer\PHPMailer\PHPMailer;
+use PHPMailer\PHPMailer\Exception;
+
+require_once __DIR__ . '/PHPMailer/src/Exception.php';
+require_once __DIR__ . '/PHPMailer/src/PHPMailer.php';
+require_once __DIR__ . '/PHPMailer/src/SMTP.php';
+
+// Load external config if available (keeps secrets out of GitHub)
 if (file_exists(__DIR__ . '/config.php')) {
     require_once __DIR__ . '/config.php';
 }
 
-defined('DB_HOST')      || define('DB_HOST', 'localhost');
-defined('DB_NAME')      || define('DB_NAME', 'reclaimx');
-defined('DB_USER')      || define('DB_USER', 'root');
-defined('DB_PASS')      || define('DB_PASS', '');
-defined('ADMIN_SECRET') || define('ADMIN_SECRET', 'CHANGE_THIS_STRONG_ADMIN_CODE');
-defined('CAMPUS_DOMAIN')|| define('CAMPUS_DOMAIN', '@college.edu');
+defined('DB_HOST')        || define('DB_HOST', 'localhost');
+defined('DB_NAME')        || define('DB_NAME', 'reclaimx');
+defined('DB_USER')        || define('DB_USER', 'root');
+defined('DB_PASS')        || define('DB_PASS', '');
+defined('ADMIN_SECRET')   || define('ADMIN_SECRET', 'CHANGE_THIS_STRONG_ADMIN_CODE');
+defined('CAMPUS_DOMAIN')  || define('CAMPUS_DOMAIN', '@college.edu');
+defined('SMTP_HOST')      || define('SMTP_HOST', 'smtp.gmail.com');
+defined('SMTP_PORT')      || define('SMTP_PORT', 587);
+defined('SMTP_USER')      || define('SMTP_USER', 'your-sender-email@gmail.com');
+defined('SMTP_PASS')      || define('SMTP_PASS', '');
+defined('SMTP_FROM_NAME') || define('SMTP_FROM_NAME', 'ReclaimX Campus Portal');
 
 try {
     $pdo = new PDO(
@@ -91,6 +104,55 @@ function cleanStr(?string $val, int $maxLen = 255): string {
     return mb_substr($val, 0, $maxLen, 'UTF-8');
 }
 
+function sendOtpEmail(string $toEmail, string $otp, string $purpose): bool {
+    if (SMTP_PASS === '' || SMTP_USER === '') {
+        return false;
+    }
+
+    $mail = new PHPMailer(true);
+    try {
+        $mail->isSMTP();
+        $mail->Host       = SMTP_HOST;
+        $mail->SMTPAuth   = true;
+        $mail->Username   = SMTP_USER;
+        $mail->Password   = SMTP_PASS;
+        $mail->SMTPSecure = ((int)SMTP_PORT === 465)
+            ? PHPMailer::ENCRYPTION_SMTPS
+            : PHPMailer::ENCRYPTION_STARTTLS;
+        $mail->Port       = (int)SMTP_PORT;
+        $mail->CharSet    = 'UTF-8';
+
+        $mail->setFrom(SMTP_USER, SMTP_FROM_NAME);
+        $mail->addAddress($toEmail);
+
+        $isReset   = ($purpose === 'forgot_password');
+        $safeOtp   = htmlspecialchars($otp, ENT_QUOTES, 'UTF-8');
+        $titleText = $isReset ? 'Password Reset Verification Code' : 'Verify Your Campus Email';
+
+        $mail->isHTML(true);
+        $mail->Subject = $isReset
+            ? 'Password Reset Verification Code - ReclaimX'
+            : 'Account Email Verification Code - ReclaimX';
+
+        $mail->Body = "
+            <div style='font-family: Arial, sans-serif; max-width: 480px; margin: auto; padding: 24px; background: #0f172a; color: #f8fafc; border-radius: 12px;'>
+                <h2 style='color: #818cf8; margin-top: 0;'>{$titleText}</h2>
+                <p style='color: #cbd5e1; font-size: 14px;'>Use the 6-digit verification code below to continue on ReclaimX:</p>
+                <div style='background: #1e293b; border: 1px solid #334155; padding: 16px; text-align: center; border-radius: 8px; margin: 20px 0;'>
+                    <span style='font-size: 28px; font-weight: bold; letter-spacing: 6px; color: #34d399;'>{$safeOtp}</span>
+                </div>
+                <p style='color: #94a3b8; font-size: 12px;'>This code expires in 10 minutes. If you did not request this, please ignore this email.</p>
+            </div>
+        ";
+        $mail->AltBody = "Your ReclaimX 6-digit verification code is: {$otp} (expires in 10 minutes).";
+
+        $mail->send();
+        return true;
+    } catch (Exception $e) {
+        return false;
+    }
+}
+
 $method = $_SERVER['REQUEST_METHOD'];
 $action = $_GET['action'] ?? '';
 
@@ -109,7 +171,6 @@ if ($action === 'verify_admin_code' && $method === 'POST') {
     $body = getJsonBody();
     $code = (string)($body['admin_secret'] ?? '');
 
-    // Rate limit admin code guesses per session
     $_SESSION['admin_code_attempts'] = ($_SESSION['admin_code_attempts'] ?? 0) + 1;
     if ($_SESSION['admin_code_attempts'] > 10) {
         jsonOut(['error' => 'Too many failed attempts. Try again later.'], 429);
@@ -134,7 +195,7 @@ if ($action === 'send_otp' && $method === 'POST') {
         jsonOut(['error' => 'Please enter a valid email address.'], 400);
     }
 
-    if ($purpose === 'register' && !$isAdminReg && !str_ends_with($email, CAMPUS_DOMAIN)) {
+    if ($purpose === 'register' && !$isAdminReg && !str_ends_with($email, strtolower(CAMPUS_DOMAIN))) {
         jsonOut(['error' => 'Email must end with ' . CAMPUS_DOMAIN . ' (or verify Admin Passcode).'], 400);
     }
 
@@ -144,7 +205,6 @@ if ($action === 'send_otp' && $method === 'POST') {
         jsonOut(['error' => 'Please wait 45 seconds before requesting another OTP.'], 429);
     }
 
-    // Check existing user depending on purpose
     $stmt = $pdo->prepare("SELECT id FROM users WHERE email = ?");
     $stmt->execute([$email]);
     $exists = (bool)$stmt->fetch();
@@ -159,6 +219,12 @@ if ($action === 'send_otp' && $method === 'POST') {
     }
 
     $otp = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+    $sent = sendOtpEmail($email, $otp, $purpose);
+
+    if (!$sent) {
+        jsonOut(['error' => 'Failed to send verification email. Check SMTP configuration in config.php.'], 500);
+    }
+
     $_SESSION['otp_data'] = [
         'email'    => $email,
         'purpose'  => $purpose,
@@ -167,12 +233,6 @@ if ($action === 'send_otp' && $method === 'POST') {
         'attempts' => 0
     ];
     $_SESSION['otp_last_sent'] = time();
-
-    // Send OTP via PHP mail() / SMTP — NEVER return $otp in JSON response
-    $subject = "ReclaimX Verification Code: {$otp}";
-    $message = "Your ReclaimX 6-digit verification code is: {$otp}\n\nThis code expires in 10 minutes.";
-    $headers = "From: no-reply@" . ($_SERVER['HTTP_HOST'] ?? 'reclaimx.local') . "\r\nContent-Type: text/plain; charset=UTF-8";
-    @mail($email, $subject, $message, $headers);
 
     jsonOut(['success' => true, 'message' => 'OTP sent to your email.']);
 }
@@ -191,7 +251,7 @@ if ($action === 'register' && $method === 'POST') {
         jsonOut(['error' => 'Name, valid email, and a password of at least 8 characters are required.'], 400);
     }
 
-    if (!$isAdminReg && !str_ends_with($email, CAMPUS_DOMAIN)) {
+    if (!$isAdminReg && !str_ends_with($email, strtolower(CAMPUS_DOMAIN))) {
         jsonOut(['error' => 'Registration requires a ' . CAMPUS_DOMAIN . ' email address.'], 400);
     }
 
