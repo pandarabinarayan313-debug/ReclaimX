@@ -11,3 +11,11 @@ ios/
 
 # Logs & temp files
 *.log
+
+# Never commit real database credentials or admin passcodes
+config.php
+
+# Ignore user-uploaded images in uploads/, but keep .htaccess and .gitkeep
+uploads/*
+!uploads/.htaccess
+!uploads/.gitkeep
