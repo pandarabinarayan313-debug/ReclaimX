@@ -1,8 +1,2 @@
-# Disable script execution inside uploads directory
-php_flag engine off
-Options -ExecCGI -Indexes
-RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .phps .cgi .pl .py .asp .aspx .jsp .sh
-
-<FilesMatch "\.(php|phtml|php3|php4|php5|php7|phps|cgi|pl|py|asp|aspx|jsp|sh|htaccess)$">
-    Require all denied
-</FilesMatch>
+DirectoryIndex disabled
+AddType text/plain .php .phtml .php3 .php4 .php5 .php7 .php8 .phps .cgi .pl .py .asp .aspx .jsp .sh .htaccess
