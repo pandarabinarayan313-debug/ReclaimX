@@ -522,6 +522,12 @@
                 inset 0 1px 0 rgba(255, 255, 255, 0.22);
         }
 
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
         .btn-user-primary {
             background-color: var(--user-btn-bg);
             color: var(--user-btn-text);
@@ -1087,21 +1093,29 @@
         }
 
         .item-thumb {
-            width: 100%;
-            height: 144px;
+            width: fit-content;
+            max-width: 100%;
+            height: auto;
+            max-height: 360px;
             border-radius: 12px;
             overflow: hidden;
-            margin-bottom: 12px;
+            margin: 0 auto 12px auto;
             border: 1px solid var(--border-subtle);
             cursor: pointer;
             position: relative;
-            background-color: var(--bg-black);
+            background-color: transparent;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
 
         .item-thumb img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
+            width: auto;
+            max-width: 100%;
+            height: auto;
+            max-height: 360px;
+            display: block;
+            object-fit: contain;
             transition: transform 0.22s ease;
         }
 
@@ -1174,7 +1188,7 @@
             border-radius: 18px;
             padding: 22px;
             width: 100%;
-            max-width: 440px;
+            max-width: 460px;
             max-height: 90dvh;
             overflow-y: auto;
             box-shadow: 0 0 36px rgba(0, 0, 0, 0.9), 0 0 24px var(--glow-admin-panel);
@@ -1185,7 +1199,7 @@
             border: 2px dashed var(--border-subtle);
             background-color: var(--bg-black);
             border-radius: 12px;
-            padding: 16px;
+            padding: 14px;
             text-align: center;
             cursor: pointer;
             transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
@@ -1293,6 +1307,99 @@
             -webkit-box-orient: vertical;
             overflow: hidden;
         }
+
+        .pin-box {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--admin-gold-soft);
+            border: 1px solid var(--admin-gold-border);
+            color: var(--admin-gold-bright);
+            padding: 6px 12px;
+            border-radius: 10px;
+            font-family: monospace;
+            font-size: 16px;
+            font-weight: 800;
+            letter-spacing: 0.25em;
+        }
+
+        /* ============================================================
+           BUFFERING OVERLAY, BUTTON SPINNERS & SKELETON LOADERS
+           ============================================================ */
+        @keyframes bufferSpin {
+            to { transform: rotate(360deg); }
+        }
+
+        @keyframes skeletonShimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+
+        .buffer-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(5, 5, 5, 0.72);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            z-index: 95;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .buffer-card {
+            background: var(--bg-surface);
+            border: 1px solid var(--admin-gold-border);
+            box-shadow: 0 18px 44px rgba(0, 0, 0, 0.85), 0 0 28px var(--glow-admin-soft);
+            border-radius: 16px;
+            padding: 20px 26px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            min-width: 210px;
+            text-align: center;
+        }
+
+        .buffer-ring {
+            width: 36px;
+            height: 36px;
+            border-radius: 999px;
+            border: 3px solid rgba(255, 255, 255, 0.12);
+            border-top-color: var(--admin-gold-bright);
+            border-right-color: var(--admin-gold);
+            animation: bufferSpin 0.75s linear infinite;
+        }
+
+        .btn-spinner {
+            width: 13px;
+            height: 13px;
+            border-radius: 999px;
+            border: 2px solid currentColor;
+            border-top-color: transparent;
+            display: inline-block;
+            animation: bufferSpin 0.65s linear infinite;
+            flex-shrink: 0;
+        }
+
+        .skeleton-card {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .skeleton-line {
+            height: 12px;
+            border-radius: 6px;
+            background: linear-gradient(90deg, var(--bg-elevated) 25%, rgba(255, 255, 255, 0.08) 50%, var(--bg-elevated) 75%);
+            background-size: 200% 100%;
+            animation: skeletonShimmer 1.35s ease-in-out infinite;
+        }
     </style>
 </head>
 <body>
@@ -1378,9 +1485,12 @@
                         </span>
                         <span id="badge-matcher" class="badge badge-admin" style="padding: 2px 7px; border-radius: 999px;">0</span>
                     </button>
-                    <button id="nav-myreports" onclick="switchTab('myreports')" class="nav-btn hidden">
-                        <i data-lucide="clipboard-list" style="width: 16px; height: 16px;"></i>
-                        <span>My Reports</span>
+                    <button id="nav-myreports" onclick="switchTab('myreports')" class="nav-btn hidden" style="justify-content: space-between;">
+                        <span style="display: flex; align-items: center; gap: 12px;">
+                            <i data-lucide="clipboard-list" style="width: 16px; height: 16px;"></i>
+                            <span>My Reports</span>
+                        </span>
+                        <span id="badge-myclaims" class="badge badge-found hidden" style="padding: 2px 7px; border-radius: 999px;">0</span>
                     </button>
                     <button id="nav-admin" onclick="switchTab('admin')" class="nav-btn nav-admin-item hidden">
                         <i data-lucide="shield" style="width: 16px; height: 16px;"></i>
@@ -1445,12 +1555,12 @@
                 <section id="tab-dashboard" style="display: flex; flex-direction: column; gap: 22px;">
                     <div class="hero-panel">
                         <div class="badge badge-admin" style="gap: 6px; margin-bottom: 12px;">
-                            <i data-lucide="refresh-cw" style="width: 12px; height: 12px;"></i>
-                            <span>Realtime Online Sync Connected</span>
+                            <i data-lucide="shield-check" style="width: 12px; height: 12px;"></i>
+                            <span>Blind Verification &amp; Handover PIN Protected</span>
                         </div>
                         <h2 style="margin: 0; font-size: 26px; font-weight: 800; color: var(--text-white); letter-spacing: -0.02em;">Reclaim Misplaced Campus Property</h2>
                         <p class="text-muted" style="margin: 8px 0 0; font-size: 13px; max-width: 640px; line-height: 1.5;">
-                            Submit lost property or report recovered items. Reports automatically sync across all online users in real-time.
+                            Submit lost property or report recovered items with blind ownership questions and 4-digit in-person Handover PINs.
                         </p>
                         <div style="margin-top: 20px; display: flex; flex-wrap: wrap; gap: 12px;">
                             <button onclick="openReportModal('lost')" class="btn-lost" style="padding: 9px 16px; border-radius: 12px; font-size: 12px; display: inline-flex; align-items: center; gap: 6px;">
@@ -1611,18 +1721,34 @@
                     <div id="matcher-feed" style="display: flex; flex-direction: column; gap: 14px;"></div>
                 </section>
 
-                <!-- TAB 4: MY REPORTS VIEW -->
+                <!-- TAB 4: MY REPORTS & CLAIMS VIEW -->
                 <section id="tab-myreports" class="hidden" style="display: flex; flex-direction: column; gap: 20px;">
                     <div class="panel panel-user-glow" style="padding: 20px; display: flex; align-items: center; gap: 14px;">
                         <div class="badge-neutral" style="padding: 12px; border-radius: 12px; display: flex;">
                             <i data-lucide="clipboard-list" class="text-brand" style="width: 22px; height: 22px;"></i>
                         </div>
                         <div>
-                            <h3 style="margin: 0; font-size: 15px; font-weight: 700; color: var(--text-white);">My Personal Submissions</h3>
-                            <p class="text-muted" style="margin: 4px 0 0; font-size: 12px;">Manage and track your active lost and found reports.</p>
+                            <h3 style="margin: 0; font-size: 15px; font-weight: 700; color: var(--text-white);">My Reports &amp; Active Claims</h3>
+                            <p class="text-muted" style="margin: 4px 0 0; font-size: 12px;">Approve verification answers, view your 4-digit Handover PINs, and confirm campus exchanges.</p>
                         </div>
                     </div>
-                    <div id="myreports-feed" class="cards-grid"></div>
+
+                    <!-- My Outgoing Claims & Handover PINs -->
+                    <div id="myclaims-section" class="hidden" style="display: flex; flex-direction: column; gap: 12px;">
+                        <h4 style="margin: 0; font-size: 13px; font-weight: 700; color: var(--admin-gold-bright); display: flex; align-items: center; gap: 6px;">
+                            <i data-lucide="key" style="width: 15px; height: 15px;"></i>
+                            <span>Items I Claimed (Handover PINs)</span>
+                        </h4>
+                        <div id="myclaims-feed" class="cards-grid"></div>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: 12px;">
+                        <h4 style="margin: 0; font-size: 13px; font-weight: 700; color: var(--text-white); display: flex; align-items: center; gap: 6px;">
+                            <i data-lucide="folder-open" style="width: 15px; height: 15px;"></i>
+                            <span>My Submitted Reports</span>
+                        </h4>
+                        <div id="myreports-feed" class="cards-grid"></div>
+                    </div>
                 </section>
 
                 <!-- TAB 5: ADMIN MANAGEMENT VIEW -->
@@ -1633,11 +1759,11 @@
                                 <i data-lucide="users" style="width: 22px; height: 22px;"></i>
                             </div>
                             <div>
-                                <h3 style="margin: 0; font-size: 15px; font-weight: 700; color: var(--text-white);">Registered User Directory</h3>
-                                <p class="text-muted" style="margin: 4px 0 0; font-size: 12px;">Manage user roles and elevate permissions across the portal.</p>
+                                <h3 style="margin: 0; font-size: 15px; font-weight: 700; color: var(--text-white);">Registered User Directory &amp; Claim Audit Log</h3>
+                                <p class="text-muted" style="margin: 4px 0 0; font-size: 12px;">Manage user roles, audit claim attempts, and monitor rejected claim spam.</p>
                             </div>
                         </div>
-                        <button onclick="fetchUsers()" class="btn-admin-soft" style="padding: 7px 12px; border-radius: 10px; font-size: 12px; display: inline-flex; align-items: center; gap: 6px;">
+                        <button onclick="fetchAdminData()" class="btn-admin-soft" style="padding: 7px 12px; border-radius: 10px; font-size: 12px; display: inline-flex; align-items: center; gap: 6px;">
                             <i data-lucide="refresh-cw" style="width: 14px; height: 14px;"></i>
                             <span>Refresh</span>
                         </button>
@@ -1657,6 +1783,32 @@
                                     </tr>
                                 </thead>
                                 <tbody id="admin-users-table-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- COLLEGE ID / CLAIM AUDIT LOG -->
+                    <div class="panel panel-gold-glow" style="overflow: hidden;">
+                        <div style="padding: 14px 16px; border-bottom: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: space-between;">
+                            <div style="font-size: 13px; font-weight: 700; color: var(--text-white); display: flex; align-items: center; gap: 8px;">
+                                <i data-lucide="shield-alert" class="text-admin" style="width: 16px; height: 16px;"></i>
+                                <span>Campus Claim Verification Audit Log</span>
+                            </div>
+                            <span class="text-muted" style="font-size: 11px;">Flags users with repeated rejected claims</span>
+                        </div>
+                        <div class="table-wrap">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th>Time</th>
+                                        <th>Claimant (@hitam.org)</th>
+                                        <th>Item</th>
+                                        <th>Submitted Answer</th>
+                                        <th>IP</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-claims-table-body"></tbody>
                             </table>
                         </div>
                     </div>
@@ -1700,13 +1852,16 @@
 
                 <div>
                     <label id="auth-email-label" class="text-muted" style="display: block; font-size: 10px; font-weight: 700; text-transform: uppercase; margin-bottom: 4px;">College Email Address *</label>
-                    <div style="display: flex; gap: 8px;">
-                        <input type="email" id="auth-email" name="email" required autocomplete="username" placeholder="alex@college.edu" class="input-field">
-                        <button type="button" id="btn-send-reg-otp" onclick="requestOtp('register')" class="hidden btn-user-outline" style="padding: 0 12px; border-radius: 12px; font-size: 12px; white-space: nowrap;">
-                            Send OTP
-                        </button>
+                    <div style="display: flex; align-items: flex-start; gap: 8px;">
+                        <input type="email" id="auth-email" name="email" required autocomplete="username" placeholder="alex@hitam.org" class="input-field">
+                        <div style="display: flex; flex-direction: column; align-items: center; flex-shrink: 0;">
+                            <button type="button" id="btn-send-reg-otp" onclick="requestOtp('register')" class="hidden btn-user-outline" style="padding: 9px 12px; border-radius: 12px; font-size: 12px; white-space: nowrap;">
+                                Send OTP
+                            </button>
+                            <span id="timer-reg-otp" class="text-admin hidden" style="font-size: 10px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; white-space: nowrap;">Resend in 01:30</span>
+                        </div>
                     </div>
-                    <p id="email-hint" class="text-muted hidden" style="margin: 4px 0 0; font-size: 10px;">Must end with <span class="text-brand" style="font-weight: 600;">@college.edu</span> (or verify Admin Passcode above)</p>
+                    <p id="email-hint" class="text-muted hidden" style="margin: 4px 0 0; font-size: 10px;">Must end with <span class="text-brand" style="font-weight: 600;">@hitam.org</span> (or verify Admin Passcode above)</p>
                 </div>
 
                 <div id="field-otp" class="hidden">
@@ -1750,11 +1905,14 @@
             <form id="forgot-form" onsubmit="handleForgotResetSubmit(event)" autocomplete="off" style="display: flex; flex-direction: column; gap: 12px; margin-top: 16px;">
                 <div>
                     <label class="text-muted" style="display: block; font-size: 10px; font-weight: 700; text-transform: uppercase; margin-bottom: 4px;">Registered Email Address *</label>
-                    <div style="display: flex; gap: 8px;">
-                        <input type="email" id="forgot-email" required autocomplete="off" placeholder="alex@college.edu" class="input-field">
-                        <button type="button" onclick="requestOtp('forgot_password')" class="btn-admin-soft" style="padding: 0 12px; border-radius: 12px; font-size: 12px; white-space: nowrap;">
-                            Send OTP
-                        </button>
+                    <div style="display: flex; align-items: flex-start; gap: 8px;">
+                        <input type="email" id="forgot-email" required autocomplete="off" placeholder="alex@hitam.org" class="input-field">
+                        <div style="display: flex; flex-direction: column; align-items: center; flex-shrink: 0;">
+                            <button type="button" id="btn-send-forgot-otp" onclick="requestOtp('forgot_password')" class="btn-admin-soft" style="padding: 9px 12px; border-radius: 12px; font-size: 12px; white-space: nowrap;">
+                                Send OTP
+                            </button>
+                            <span id="timer-forgot-otp" class="text-admin hidden" style="font-size: 10px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; white-space: nowrap;">Resend in 01:30</span>
+                        </div>
                     </div>
                 </div>
 
@@ -1851,20 +2009,42 @@
 
                 <div>
                     <label class="text-muted" style="display: block; font-size: 10px; font-weight: 700; text-transform: uppercase; margin-bottom: 4px;">Contact Email *</label>
-                    <input type="email" id="form-email" required placeholder="alex.r@college.edu" class="input-field">
+                    <input type="email" id="form-email" required placeholder="alex.r@hitam.org" class="input-field">
+                </div>
+
+                <!-- BLIND VERIFICATION QUESTION (FOUND ITEMS ONLY) -->
+                <div id="field-secret-question" class="hidden" style="background: var(--admin-gold-soft); border: 1px solid var(--admin-gold-border); border-radius: 12px; padding: 10px 12px;">
+                    <label class="text-admin" style="display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 700; text-transform: uppercase; margin-bottom: 4px;">
+                        <i data-lucide="lock" style="width: 12px; height: 12px;"></i>
+                        <span>Secret Verification Detail (Hidden from Public Feed)</span>
+                    </label>
+                    <input type="text" id="form-secret-question" placeholder="e.g. What sticker is on the back? / Name inside cover?" class="input-field" style="font-size: 12px;">
+                    <p class="text-muted" style="margin: 5px 0 0; font-size: 10px; line-height: 1.4;">Only you see this. Claimants must answer what unique detail is on the item before you approve handover.</p>
                 </div>
 
                 <div>
-                    <label class="text-muted" style="display: block; font-size: 10px; font-weight: 700; text-transform: uppercase; margin-bottom: 4px;">Item Image (Optional &mdash; Auto-Compressed)</label>
+                    <label class="text-muted" style="display: block; font-size: 10px; font-weight: 700; text-transform: uppercase; margin-bottom: 4px;">Item Image (Optional &mdash; Auto-Compressed to WebP)</label>
                     <div id="dropzone" onclick="document.getElementById('form-image').click()" class="dropzone">
-                        <input type="file" id="form-image" accept="image/*" class="hidden" onchange="handleFileSelect(this.files)">
+                        <input type="file" id="form-image" accept="image/*,.heic,.heif,.avif,.bmp,.tiff,android/allowCamera" class="hidden" onchange="handleFileSelect(this.files)">
+                        <input type="file" id="form-camera" accept="image/*" capture="environment" class="hidden" onchange="handleCameraSelect(this.files)">
+
                         <div id="dropzone-prompt">
                             <i data-lucide="upload-cloud" class="text-admin" style="width: 24px; height: 24px; margin: 0 auto 4px;"></i>
-                            <div style="font-size: 12px; font-weight: 600; color: var(--text-white);">Tap to choose or drag photo here</div>
-                            <div class="text-muted" style="font-size: 10px; margin-top: 2px;">JPG, PNG, WEBP, GIF</div>
+                            <div style="font-size: 12px; font-weight: 600; color: var(--text-white);">Choose a photo or snap with camera</div>
+                            <div class="text-muted" style="font-size: 10px; margin-top: 2px;">Tip: Avoid showing serial numbers or unique marks so you can verify the real owner</div>
+                            <div style="display: flex; justify-content: center; gap: 8px; margin-top: 10px;">
+                                <button type="button" onclick="event.stopPropagation(); document.getElementById('form-image').click();" class="btn-user-outline" style="padding: 6px 12px; border-radius: 9px; font-size: 11px; display: inline-flex; align-items: center; gap: 5px;">
+                                    <i data-lucide="image" style="width: 14px; height: 14px;"></i>
+                                    <span>Choose Photo</span>
+                                </button>
+                                <button type="button" onclick="event.stopPropagation(); document.getElementById('form-camera').click();" class="btn-admin-soft" style="padding: 6px 12px; border-radius: 9px; font-size: 11px; display: inline-flex; align-items: center; gap: 5px;">
+                                    <i data-lucide="camera" style="width: 14px; height: 14px;"></i>
+                                    <span>Take Photo</span>
+                                </button>
+                            </div>
                         </div>
                         <div id="dropzone-preview" class="hidden" style="align-items: center; justify-content: space-between; background: var(--admin-gold-soft); border: 1px solid var(--admin-gold-border); padding: 8px 12px; border-radius: 10px; font-size: 12px; color: var(--admin-gold-bright);">
-                            <span id="preview-filename" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; max-width: 220px;">filename.jpg</span>
+                            <span id="preview-filename" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; max-width: 220px;">filename.webp</span>
                             <button type="button" onclick="event.stopPropagation(); removeSelectedFile();" class="text-lost" style="background: none; border: none; padding: 4px; display: flex;">
                                 <i data-lucide="trash-2" style="width: 15px; height: 15px;"></i>
                             </button>
@@ -1874,7 +2054,7 @@
 
                 <div>
                     <label class="text-muted" style="display: block; font-size: 10px; font-weight: 700; text-transform: uppercase; margin-bottom: 4px;">Description</label>
-                    <textarea id="form-desc" rows="3" placeholder="Provide distinguishing features..." class="input-field" style="resize: none;"></textarea>
+                    <textarea id="form-desc" rows="3" placeholder="Provide general features (keep secret identifiers hidden)..." class="input-field" style="resize: none;"></textarea>
                 </div>
 
                 <div style="display: flex; justify-content: flex-end; gap: 8px; padding-top: 6px;">
@@ -1899,7 +2079,7 @@
         </div>
     </div>
 
-    <!-- ITEM DETAILS MODAL (With QR Code, Share & Similar Reports) -->
+    <!-- ITEM DETAILS MODAL (With Blind Claim Verification, Handover PIN, QR Code & Similar Reports) -->
     <div id="details-modal" class="modal-backdrop hidden">
         <div class="modal-box">
             <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--border-subtle);">
@@ -1942,26 +2122,35 @@
     </div>
 
     <!-- FULL IMAGE LIGHTBOX -->
-    <div id="image-modal" class="modal-backdrop hidden" style="flex-direction: column; background-color: rgba(2, 6, 23, 0.92);" onclick="closeImageModal()">
-        <div style="position: fixed; top: 16px; right: 16px; display: flex; align-items: center; gap: 8px; z-index: 10;" onclick="event.stopPropagation()">
-            <button onclick="zoomImage(0.2)" class="btn-user-outline" style="padding: 9px; border-radius: 10px; display: flex;" title="Zoom In (+)">
+    <div id="image-modal" class="modal-backdrop hidden" style="padding: 0; background-color: rgba(2, 6, 23, 0.95); overflow: hidden;" onclick="closeImageModal()">
+        <div style="position: fixed; top: 16px; right: 16px; display: flex; align-items: center; gap: 8px; z-index: 30; background: rgba(14, 14, 14, 0.82); backdrop-filter: blur(8px); padding: 6px 8px; border-radius: 12px; border: 1px solid var(--border-card);" onclick="event.stopPropagation()">
+            <button onclick="zoomImage(0.25)" class="btn-user-outline" style="padding: 8px; border-radius: 9px; display: flex;" title="Zoom In (+)">
                 <i data-lucide="zoom-in" style="width: 18px; height: 18px;"></i>
             </button>
-            <button onclick="zoomImage(-0.2)" class="btn-user-outline" style="padding: 9px; border-radius: 10px; display: flex;" title="Zoom Out (-)">
+            <button onclick="zoomImage(-0.25)" class="btn-user-outline" style="padding: 8px; border-radius: 9px; display: flex;" title="Zoom Out (-)">
                 <i data-lucide="zoom-out" style="width: 18px; height: 18px;"></i>
             </button>
-            <button onclick="rotateImage(90)" class="btn-user-outline" style="padding: 9px; border-radius: 10px; display: flex;" title="Rotate (R)">
+            <button onclick="rotateImage(90)" class="btn-user-outline" style="padding: 8px; border-radius: 9px; display: flex;" title="Rotate (R)">
                 <i data-lucide="rotate-cw" style="width: 18px; height: 18px;"></i>
             </button>
-            <button onclick="resetImageTransform()" class="btn-user-outline" style="padding: 9px; border-radius: 10px; display: flex;" title="Reset View (0)">
+            <button onclick="resetImageTransform()" class="btn-user-outline" style="padding: 8px; border-radius: 9px; display: flex;" title="Reset View (0)">
                 <i data-lucide="refresh-cw" style="width: 18px; height: 18px;"></i>
             </button>
-            <button onclick="closeImageModal()" class="btn-lost" style="padding: 9px; border-radius: 10px; display: flex; margin-left: 4px;" title="Close (ESC)">
+            <button onclick="closeImageModal()" class="btn-lost" style="padding: 8px; border-radius: 9px; display: flex; margin-left: 4px;" title="Close (ESC)">
                 <i data-lucide="x" style="width: 18px; height: 18px;"></i>
             </button>
         </div>
-        <div id="image-modal-container" style="position: relative; max-width: 1024px; width: 100%; max-height: 85vh; display: flex; align-items: center; justify-content: center; overflow: hidden;" onclick="event.stopPropagation()">
-            <img id="image-modal-src" src="" alt="Full View" style="max-width: 100%; max-height: 80vh; border-radius: 14px; object-fit: contain; border: 1px solid var(--border-card); box-shadow: 0 0 36px rgba(0, 0, 0, 0.9); transition: transform 0.1s ease-out;">
+        <div id="image-modal-container" style="position: relative; width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center; overflow: visible; z-index: 10;">
+            <img id="image-modal-src" src="" alt="Full View" draggable="false" style="max-width: 92vw; max-height: 92vh; border-radius: 12px; object-fit: contain; border: 1px solid var(--border-card); box-shadow: 0 0 36px rgba(0, 0, 0, 0.9); transition: transform 0.1s ease-out; cursor: zoom-in; user-select: none;">
+        </div>
+    </div>
+
+    <!-- GLOBAL NETWORK BUFFERING OVERLAY -->
+    <div id="global-loader" class="buffer-overlay hidden" role="status" aria-live="polite">
+        <div class="buffer-card">
+            <div class="buffer-ring"></div>
+            <div id="global-loader-text" style="font-size: 13px; font-weight: 700; color: var(--text-white);">Syncing with server...</div>
+            <div class="text-muted" style="font-size: 11px;">Please wait a moment</div>
         </div>
     </div>
 
@@ -1976,6 +2165,7 @@
         let lastItemsSignature = '';
         let pollTimer = null;
         let currentDetailItemId = null;
+        let selectedImageFile = null;
         let browseView = localStorage.getItem('reclaimx_browse_view') || 'grid';
         let currentTheme = localStorage.getItem('reclaimx_theme') || 'gold';
 
@@ -2080,6 +2270,88 @@
         }
 
         /* ============================================================
+           GLOBAL & BUTTON-LEVEL NETWORK BUFFERING HELPERS
+           ============================================================ */
+        let activeNetworkCount = 0;
+        let loaderDelayTimer = null;
+
+        function startGlobalBuffer(message = 'Processing request...') {
+            activeNetworkCount++;
+            const textEl = document.getElementById('global-loader-text');
+            if (textEl) textEl.innerText = message;
+
+            // Delay 250ms so instant responses don't flash the screen
+            if (!loaderDelayTimer && activeNetworkCount === 1) {
+                loaderDelayTimer = setTimeout(() => {
+                    if (activeNetworkCount > 0) {
+                        const overlay = document.getElementById('global-loader');
+                        if (overlay) overlay.classList.remove('hidden');
+                    }
+                }, 250);
+            }
+        }
+
+        function stopGlobalBuffer() {
+            activeNetworkCount = Math.max(0, activeNetworkCount - 1);
+            if (activeNetworkCount === 0) {
+                if (loaderDelayTimer) {
+                    clearTimeout(loaderDelayTimer);
+                    loaderDelayTimer = null;
+                }
+                const overlay = document.getElementById('global-loader');
+                if (overlay) overlay.classList.add('hidden');
+            }
+        }
+
+        async function runBuffered(message, asyncFn, btnOrEvent = null, btnLabel = 'Please wait...') {
+            let btn = null;
+            let originalHtml = '';
+
+            if (btnOrEvent) {
+                btn = btnOrEvent.currentTarget || btnOrEvent.target?.closest?.('button') || (btnOrEvent instanceof HTMLElement ? btnOrEvent : null);
+                if (btn && btn.tagName === 'FORM') {
+                    btn = btn.querySelector('button[type="submit"]');
+                }
+            }
+
+            if (btn) {
+                originalHtml = btn.innerHTML;
+                btn.disabled = true;
+                btn.innerHTML = `<span style="display:inline-flex;align-items:center;justify-content:center;gap:6px;"><span class="btn-spinner"></span><span>${escapeHTML(btnLabel)}</span></span>`;
+            }
+
+            startGlobalBuffer(message);
+            try {
+                return await asyncFn();
+            } finally {
+                stopGlobalBuffer();
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = originalHtml;
+                    refreshIcons();
+                }
+            }
+        }
+
+        function renderSkeletonCards(count = 3) {
+            return Array.from({ length: count }, () => `
+                <div class="skeleton-card">
+                    <div style="display:flex;justify-content:space-between;">
+                        <div class="skeleton-line" style="width:64px;height:18px;"></div>
+                        <div class="skeleton-line" style="width:48px;"></div>
+                    </div>
+                    <div class="skeleton-line" style="width:78%;height:15px;"></div>
+                    <div class="skeleton-line" style="width:95%;"></div>
+                    <div class="skeleton-line" style="width:60%;"></div>
+                    <div style="display:flex;gap:6px;margin-top:4px;">
+                        <div class="skeleton-line" style="width:68px;height:20px;"></div>
+                        <div class="skeleton-line" style="width:54px;height:20px;"></div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        /* ============================================================
            TOAST NOTIFICATIONS & TIME AGO
            ============================================================ */
         function showToast(message, type = 'info', duration = 3000) {
@@ -2115,16 +2387,36 @@
             }, duration);
         }
 
+        function parseItemTimestamp(dateStr) {
+            if (!dateStr) return null;
+            const s = String(dateStr).trim();
+            if (s.includes('T')) {
+                return new Date(/Z|[+-]\d{2}:?\d{2}$/.test(s) ? s : s + 'Z');
+            }
+            if (s.includes(' ')) {
+                return new Date(s.replace(' ', 'T') + 'Z');
+            }
+            return new Date(s + 'T00:00:00Z');
+        }
+
         function timeAgo(dateStr) {
-            if (!dateStr) return '';
-            const date = new Date(dateStr.includes('T') ? dateStr : dateStr + 'T00:00:00');
-            if (isNaN(date.getTime())) return dateStr;
-            const diff = Math.floor((Date.now() - date.getTime()) / 1000);
-            if (diff < 60) return 'just now';
+            if (!dateStr) return 'Just Now';
+            const date = parseItemTimestamp(dateStr);
+            if (!date || isNaN(date.getTime())) return String(dateStr);
+            const diff = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
+            if (diff < 60) return 'Just Now';
             if (diff < 3600) return Math.floor(diff / 60) + 'm ago';
             if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
             if (diff < 604800) return Math.floor(diff / 86400) + 'd ago';
-            return dateStr.split(' ')[0];
+            return String(dateStr).split('T')[0].split(' ')[0];
+        }
+
+        function isItemOwner(item) {
+            if (!currentUser) return false;
+            const byId = item.user_id && (parseInt(item.user_id, 10) === parseInt(currentUser.id, 10));
+            const byEmail = item.reporter_email && currentUser.email
+                && item.reporter_email.toLowerCase() === currentUser.email.toLowerCase();
+            return Boolean(byId || byEmail);
         }
 
         /* ============================================================
@@ -2141,9 +2433,15 @@
                     icon.classList.add('spin-once');
                 }
             }
-            const result = await fetchItems(true);
-            if (btn) btn.disabled = false;
-            if (!result.ok) {
+            startGlobalBuffer('Refreshing feed...');
+            let result;
+            try {
+                result = await fetchItems(true);
+            } finally {
+                stopGlobalBuffer();
+                if (btn) btn.disabled = false;
+            }
+            if (!result || !result.ok) {
                 showToast('Cannot reach server API', 'error', 2600);
             } else {
                 showToast(result.changed ? 'Feed synced with latest reports' : 'Feed is already up to date', 'success', 2200);
@@ -2153,9 +2451,23 @@
         /* ============================================================
            IMAGE LIGHTBOX (SAFE URL VALIDATION)
            ============================================================ */
+        let panX = 0;
+        let panY = 0;
+        let isDraggingImage = false;
+        let dragStartX = 0;
+        let dragStartY = 0;
+
         function updateImageTransform() {
             const img = document.getElementById('image-modal-src');
-            if (img) img.style.transform = `scale(${currentScale}) rotate(${currentRotation}deg)`;
+            if (!img) return;
+            if (currentScale <= 1) {
+                panX = 0;
+                panY = 0;
+                img.style.cursor = 'zoom-in';
+            } else {
+                img.style.cursor = isDraggingImage ? 'grabbing' : 'grab';
+            }
+            img.style.transform = `translate(${panX}px, ${panY}px) scale(${currentScale}) rotate(${currentRotation}deg)`;
         }
 
         function openImageModal(url) {
@@ -2177,7 +2489,7 @@
         }
 
         function zoomImage(amount) {
-            currentScale = Math.min(Math.max(0.5, currentScale + amount), 5);
+            currentScale = Math.min(Math.max(0.5, Number((currentScale + amount).toFixed(2))), 5);
             updateImageTransform();
         }
 
@@ -2189,7 +2501,97 @@
         function resetImageTransform() {
             currentScale = 1;
             currentRotation = 0;
+            panX = 0;
+            panY = 0;
             updateImageTransform();
+        }
+
+        /* ============================================================
+           90-SECOND OTP RESEND COOLDOWN TIMER
+           ============================================================ */
+        const OTP_COOLDOWN_SECONDS = 90;
+        const otpCooldownState = {
+            register: { endTime: 0, intervalId: null },
+            forgot_password: { endTime: 0, intervalId: null }
+        };
+
+        function formatCooldown(sec) {
+            const m = String(Math.floor(sec / 60)).padStart(2, '0');
+            const s = String(sec % 60).padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function startOtpCooldown(purpose, seconds = OTP_COOLDOWN_SECONDS) {
+            const btnId = purpose === 'forgot_password' ? 'btn-send-forgot-otp' : 'btn-send-reg-otp';
+            const timerId = purpose === 'forgot_password' ? 'timer-forgot-otp' : 'timer-reg-otp';
+            const state = otpCooldownState[purpose];
+
+            if (state.intervalId) {
+                clearInterval(state.intervalId);
+                state.intervalId = null;
+            }
+
+            state.endTime = Date.now() + seconds * 1000;
+
+            const tick = () => {
+                const btn = document.getElementById(btnId);
+                const timerEl = document.getElementById(timerId);
+                const remaining = Math.ceil((state.endTime - Date.now()) / 1000);
+
+                if (remaining > 0) {
+                    if (btn) {
+                        btn.disabled = true;
+                        btn.style.pointerEvents = 'none';
+                        btn.innerText = 'Resend OTP';
+                    }
+                    if (timerEl) {
+                        timerEl.innerText = `Resend in ${formatCooldown(remaining)}`;
+                        timerEl.classList.remove('hidden');
+                    }
+                } else {
+                    clearInterval(state.intervalId);
+                    state.intervalId = null;
+                    state.endTime = 0;
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.style.pointerEvents = '';
+                        btn.innerText = 'Resend OTP';
+                    }
+                    if (timerEl) {
+                        timerEl.classList.add('hidden');
+                    }
+                }
+            };
+
+            tick();
+            state.intervalId = setInterval(tick, 1000);
+        }
+
+        function syncOtpCooldownUI(purpose) {
+            const btnId = purpose === 'forgot_password' ? 'btn-send-forgot-otp' : 'btn-send-reg-otp';
+            const timerId = purpose === 'forgot_password' ? 'timer-forgot-otp' : 'timer-reg-otp';
+            const btn = document.getElementById(btnId);
+            const timerEl = document.getElementById(timerId);
+            const remaining = Math.ceil((otpCooldownState[purpose].endTime - Date.now()) / 1000);
+
+            if (remaining > 0) {
+                if (btn) {
+                    btn.disabled = true;
+                    btn.style.pointerEvents = 'none';
+                    btn.innerText = 'Resend OTP';
+                }
+                if (timerEl) {
+                    timerEl.innerText = `Resend in ${formatCooldown(remaining)}`;
+                    timerEl.classList.remove('hidden');
+                }
+            } else {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.style.pointerEvents = '';
+                    btn.innerText = 'Send OTP';
+                }
+                if (timerEl) timerEl.classList.add('hidden');
+            }
         }
 
         /* ============================================================
@@ -2291,11 +2693,11 @@
             if (emailLabel) emailLabel.innerText = 'College Email Address *';
 
             const emailInput = document.getElementById('auth-email');
-            if (emailInput) emailInput.placeholder = 'alex@college.edu';
+            if (emailInput) emailInput.placeholder = 'alex@hitam.org';
 
             const emailHint = document.getElementById('email-hint');
             if (emailHint) {
-                emailHint.innerHTML = 'Must end with <span class="text-brand" style="font-weight: 600;">@college.edu</span> (or verify Admin Passcode above)';
+                emailHint.innerHTML = 'Must end with <span class="text-brand" style="font-weight: 600;">@hitam.org</span> (or verify Admin Passcode above)';
             }
 
             const errEl = document.getElementById('auth-error');
@@ -2303,6 +2705,8 @@
                 errEl.innerText = '';
                 errEl.classList.add('hidden');
             }
+
+            syncOtpCooldownUI('register');
         }
 
         function openAuthModal(mode = 'login') {
@@ -2318,7 +2722,11 @@
 
             if (mode === 'login') {
                 document.getElementById('auth-email-label').innerText = 'Email Address *';
-                document.getElementById('auth-email').placeholder = 'alex@college.edu';
+                document.getElementById('auth-email').placeholder = 'alex@hitam.org';
+                const timerEl = document.getElementById('timer-reg-otp');
+                if (timerEl) timerEl.classList.add('hidden');
+            } else {
+                syncOtpCooldownUI('register');
             }
 
             const pwInput = document.getElementById('auth-password');
@@ -2361,39 +2769,44 @@
                 return;
             }
 
-            try {
-                const res = await fetch('api.php?action=verify_admin_code', {
-                    method: 'POST',
-                    headers: getHeaders(true),
-                    body: JSON.stringify({ admin_secret: code })
-                });
+            await runBuffered('Verifying admin passcode...', async () => {
+                try {
+                    const res = await fetch('api.php?action=verify_admin_code', {
+                        method: 'POST',
+                        headers: getHeaders(true),
+                        body: JSON.stringify({ admin_secret: code })
+                    });
 
-                const data = await res.json();
-                if (res.ok && data.success) {
-                    isAdminCodeVerified = true;
-                    secretInput.readOnly = true;
-                    secretInput.style.opacity = '0.7';
-                    secretInput.style.cursor = 'not-allowed';
-                    verifyBtn.innerText = 'Verified';
-                    verifyBtn.disabled = true;
+                    const data = await res.json();
+                    if (res.ok && data.success) {
+                        isAdminCodeVerified = true;
+                        secretInput.readOnly = true;
+                        secretInput.style.opacity = '0.7';
+                        secretInput.style.cursor = 'not-allowed';
+                        verifyBtn.innerText = 'Verified';
+                        verifyBtn.disabled = true;
 
-                    statusEl.classList.remove('hidden');
-                    document.getElementById('auth-email-label').innerText = 'Admin Email Address *';
-                    document.getElementById('auth-email').placeholder = 'admin@gmail.com';
-                    document.getElementById('email-hint').innerHTML = 'Any valid personal or campus email is allowed.';
-                    showToast('Admin passcode verified', 'success', 2200);
-                } else {
-                    isAdminCodeVerified = false;
-                    errEl.innerText = data.error || "Invalid Admin Passcode.";
+                        statusEl.classList.remove('hidden');
+                        document.getElementById('auth-email-label').innerText = 'Admin Email Address *';
+                        document.getElementById('auth-email').placeholder = 'admin@gmail.com';
+                        document.getElementById('email-hint').innerHTML = 'Any valid personal or campus email is allowed.';
+                        showToast('Admin passcode verified', 'success', 2200);
+                    } else {
+                        isAdminCodeVerified = false;
+                        errEl.innerText = data.error || "Invalid Admin Passcode.";
+                        errEl.classList.remove('hidden');
+                    }
+                } catch (err) {
+                    errEl.innerText = "Connection error while verifying admin code.";
                     errEl.classList.remove('hidden');
                 }
-            } catch (err) {
-                errEl.innerText = "Connection error while verifying admin code.";
-                errEl.classList.remove('hidden');
-            }
+            }, verifyBtn, 'Checking...');
         }
 
         async function requestOtp(purpose = 'register') {
+            const remaining = Math.ceil((otpCooldownState[purpose].endTime - Date.now()) / 1000);
+            if (remaining > 0) return;
+
             const emailInput = (purpose === 'forgot_password')
                 ? document.getElementById('forgot-email').value.trim()
                 : document.getElementById('auth-email').value.trim();
@@ -2406,6 +2819,10 @@
                 ? document.getElementById('forgot-error')
                 : document.getElementById('auth-error');
 
+            const otpBtn = document.getElementById(
+                purpose === 'forgot_password' ? 'btn-send-forgot-otp' : 'btn-send-reg-otp'
+            );
+
             errEl.classList.add('hidden');
 
             if (!emailInput) {
@@ -2414,27 +2831,38 @@
                 return;
             }
 
-            try {
-                const res = await fetch('api.php?action=send_otp', {
-                    method: 'POST',
-                    headers: getHeaders(true),
-                    body: JSON.stringify({
-                        email: emailInput,
-                        purpose: purpose,
-                        admin_secret: adminSecretInput
-                    })
-                });
+            let otpSucceeded = false;
+            await runBuffered('Sending verification OTP email...', async () => {
+                try {
+                    const res = await fetch('api.php?action=send_otp', {
+                        method: 'POST',
+                        headers: getHeaders(true),
+                        body: JSON.stringify({
+                            email: emailInput,
+                            purpose: purpose,
+                            admin_secret: adminSecretInput
+                        })
+                    });
 
-                const data = await res.json();
-                if (res.ok && data.success) {
-                    showToast(`Verification OTP sent to ${emailInput}. Check your inbox.`, 'success', 4500);
-                } else {
-                    errEl.innerText = data.error || "Failed to send OTP.";
+                    const data = await res.json();
+                    if (res.ok && data.success) {
+                        otpSucceeded = true;
+                        showToast(`Verification OTP sent to ${emailInput}. Check your inbox.`, 'success', 4500);
+                    } else {
+                        if (data.retry_after) {
+                            startOtpCooldown(purpose, parseInt(data.retry_after, 10));
+                        }
+                        errEl.innerText = data.error || "Failed to send OTP.";
+                        errEl.classList.remove('hidden');
+                    }
+                } catch (err) {
+                    errEl.innerText = "Connection error. Failed to request OTP.";
                     errEl.classList.remove('hidden');
                 }
-            } catch (err) {
-                errEl.innerText = "Connection error. Failed to request OTP.";
-                errEl.classList.remove('hidden');
+            }, otpBtn, 'Sending...');
+
+            if (otpSucceeded) {
+                startOtpCooldown(purpose, OTP_COOLDOWN_SECONDS);
             }
         }
 
@@ -2452,35 +2880,38 @@
                 admin_secret: document.getElementById('auth-admin-secret').value
             };
 
-            try {
-                const res = await fetch(`api.php?action=${mode}`, {
-                    method: 'POST',
-                    headers: getHeaders(true),
-                    body: JSON.stringify(body)
-                });
+            const label = mode === 'login' ? 'Signing in...' : 'Creating account...';
+            await runBuffered(label, async () => {
+                try {
+                    const res = await fetch(`api.php?action=${mode}`, {
+                        method: 'POST',
+                        headers: getHeaders(true),
+                        body: JSON.stringify(body)
+                    });
 
-                const data = await res.json();
+                    const data = await res.json();
 
-                if (res.ok && data.success) {
-                    if (data.csrf_token) csrfToken = data.csrf_token;
-                    closeAuthModal();
-                    if (mode === 'login') {
-                        currentUser = data.user;
-                        updateUserUI();
-                        fetchItems(true);
-                        showToast(`Welcome back, ${data.user.name}!`, 'success', 2600);
+                    if (res.ok && data.success) {
+                        if (data.csrf_token) csrfToken = data.csrf_token;
+                        closeAuthModal();
+                        if (mode === 'login') {
+                            currentUser = data.user;
+                            updateUserUI();
+                            await fetchItems(true);
+                            showToast(`Welcome back, ${data.user.name}!`, 'success', 2600);
+                        } else {
+                            showToast("Account created! Please log in.", 'success', 2800);
+                            openAuthModal('login');
+                        }
                     } else {
-                        showToast("Account created! Please log in.", 'success', 2800);
-                        openAuthModal('login');
+                        errEl.innerText = data.error || 'Authentication failed.';
+                        errEl.classList.remove('hidden');
                     }
-                } else {
-                    errEl.innerText = data.error || 'Authentication failed.';
+                } catch (err) {
+                    errEl.innerText = "Connection failed. Check PHP/MySQL setup.";
                     errEl.classList.remove('hidden');
                 }
-            } catch (err) {
-                errEl.innerText = "Connection failed. Check PHP/MySQL setup.";
-                errEl.classList.remove('hidden');
-            }
+            }, e, mode === 'login' ? 'Logging in...' : 'Creating...');
         }
 
         function resetForgotFormFields() {
@@ -2496,6 +2927,8 @@
             const msgEl = document.getElementById('forgot-msg');
             if (errEl) { errEl.innerText = ''; errEl.classList.add('hidden'); }
             if (msgEl) { msgEl.innerText = ''; msgEl.classList.add('hidden'); }
+
+            syncOtpCooldownUI('forgot_password');
         }
 
         function openForgotModal() {
@@ -2549,42 +2982,46 @@
                 new_password: document.getElementById('forgot-new-password').value
             };
 
-            try {
-                const res = await fetch('api.php?action=reset_password_otp', {
-                    method: 'POST',
-                    headers: getHeaders(true),
-                    body: JSON.stringify(body)
-                });
+            await runBuffered('Updating password...', async () => {
+                try {
+                    const res = await fetch('api.php?action=reset_password_otp', {
+                        method: 'POST',
+                        headers: getHeaders(true),
+                        body: JSON.stringify(body)
+                    });
 
-                const data = await res.json();
-                if (res.ok && data.success) {
-                    msgEl.innerText = currentUser
-                        ? "Password changed successfully!"
-                        : data.message;
-                    msgEl.classList.remove('hidden');
-                    showToast('Password updated successfully', 'success', 2500);
-                    setTimeout(() => {
-                        closeForgotModal();
-                        if (!currentUser) openAuthModal('login');
-                    }, 1400);
-                } else {
-                    errEl.innerText = data.error || "Password update failed.";
+                    const data = await res.json();
+                    if (res.ok && data.success) {
+                        msgEl.innerText = currentUser
+                            ? "Password changed successfully!"
+                            : data.message;
+                        msgEl.classList.remove('hidden');
+                        showToast('Password updated successfully', 'success', 2500);
+                        setTimeout(() => {
+                            closeForgotModal();
+                            if (!currentUser) openAuthModal('login');
+                        }, 1400);
+                    } else {
+                        errEl.innerText = data.error || "Password update failed.";
+                        errEl.classList.remove('hidden');
+                    }
+                } catch (err) {
+                    errEl.innerText = "Connection error. Please try again.";
                     errEl.classList.remove('hidden');
                 }
-            } catch (err) {
-                errEl.innerText = "Connection error. Please try again.";
-                errEl.classList.remove('hidden');
-            }
+            }, e, 'Updating...');
         }
 
         async function logout() {
-            await fetch('api.php?action=logout', { method: 'POST', headers: getHeaders(true) });
-            currentUser = null;
-            resetAuthFormFields();
-            resetReportFormFields();
-            updateUserUI();
-            fetchItems(true);
-            showToast('Logged out', 'info', 2000);
+            await runBuffered('Logging out...', async () => {
+                await fetch('api.php?action=logout', { method: 'POST', headers: getHeaders(true) });
+                currentUser = null;
+                resetAuthFormFields();
+                resetReportFormFields();
+                updateUserUI();
+                await fetchItems(true);
+                showToast('Logged out', 'info', 2000);
+            });
         }
 
         /* ============================================================
@@ -2592,14 +3029,45 @@
            ============================================================ */
         document.addEventListener('DOMContentLoaded', () => {
             const container = document.getElementById('image-modal-container');
-            if (container) {
+            const modalImg = document.getElementById('image-modal-src');
+            if (container && modalImg) {
                 container.addEventListener('wheel', (e) => {
                     e.preventDefault();
-                    zoomImage(e.deltaY < 0 ? 0.15 : -0.15);
+                    zoomImage(e.deltaY < 0 ? 0.2 : -0.2);
                 }, { passive: false });
+
+                modalImg.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    if (currentScale === 1) {
+                        zoomImage(1);
+                    }
+                });
+
+                modalImg.addEventListener('mousedown', (e) => {
+                    if (currentScale <= 1) return;
+                    e.preventDefault();
+                    isDraggingImage = true;
+                    dragStartX = e.clientX - panX;
+                    dragStartY = e.clientY - panY;
+                    modalImg.style.transition = 'none';
+                    updateImageTransform();
+                });
+
+                window.addEventListener('mousemove', (e) => {
+                    if (!isDraggingImage) return;
+                    panX = e.clientX - dragStartX;
+                    panY = e.clientY - dragStartY;
+                    updateImageTransform();
+                });
+
+                window.addEventListener('mouseup', () => {
+                    if (!isDraggingImage) return;
+                    isDraggingImage = false;
+                    modalImg.style.transition = 'transform 0.1s ease-out';
+                    updateImageTransform();
+                });
             }
 
-            // Delegated click handler for sanitized image thumbnails (prevents inline JS injection)
             document.addEventListener('click', (e) => {
                 const thumb = e.target.closest('.item-thumb[data-img]');
                 if (thumb) {
@@ -2669,7 +3137,7 @@
         });
 
         /* ============================================================
-           DROPZONE & CLIENT-SIDE IMAGE COMPRESSION
+           DROPZONE, CAMERA CAPTURE & CLIENT-SIDE WEBP COMPRESSION
            ============================================================ */
         function initDropzone() {
             const dropzone = document.getElementById('dropzone');
@@ -2682,70 +3150,105 @@
             dropzone.addEventListener('drop', (e) => {
                 const dt = e.dataTransfer;
                 if (dt && dt.files.length > 0) {
-                    document.getElementById('form-image').files = dt.files;
                     handleFileSelect(dt.files);
                 }
             });
         }
 
+        function setSelectedImage(file) {
+            if (!file) return;
+            selectedImageFile = file;
+            document.getElementById('preview-filename').innerText = file.name || 'camera_photo.webp';
+            document.getElementById('dropzone-prompt').classList.add('hidden');
+            const preview = document.getElementById('dropzone-preview');
+            preview.classList.remove('hidden');
+            preview.style.display = 'flex';
+            refreshIcons();
+        }
+
         function handleFileSelect(files) {
             if (files && files.length > 0) {
-                document.getElementById('preview-filename').innerText = files[0].name;
-                document.getElementById('dropzone-prompt').classList.add('hidden');
-                const preview = document.getElementById('dropzone-preview');
-                preview.classList.remove('hidden');
-                preview.style.display = 'flex';
-                refreshIcons();
+                setSelectedImage(files[0]);
+            }
+        }
+
+        function handleCameraSelect(files) {
+            if (files && files.length > 0) {
+                setSelectedImage(files[0]);
             }
         }
 
         function removeSelectedFile() {
-            document.getElementById('form-image').value = '';
+            selectedImageFile = null;
+            const fileInput = document.getElementById('form-image');
+            const camInput = document.getElementById('form-camera');
+            if (fileInput) fileInput.value = '';
+            if (camInput) camInput.value = '';
             document.getElementById('dropzone-prompt').classList.remove('hidden');
             const preview = document.getElementById('dropzone-preview');
             preview.classList.add('hidden');
             preview.style.display = 'none';
         }
 
-        function compressImageFile(file, maxWidth = 800, quality = 0.78) {
-            return new Promise((resolve) => {
-                if (!file || !file.type.startsWith('image/') || file.type === 'image/gif') {
-                    resolve(file);
-                    return;
+        async function compressImageFile(file, maxDim = 1280, quality = 0.80) {
+            if (!file) return null;
+
+            const renderToCompressedBlob = (source, width, height) => {
+                if (width > maxDim || height > maxDim) {
+                    const ratio = Math.min(maxDim / width, maxDim / height);
+                    width = Math.max(1, Math.round(width * ratio));
+                    height = Math.max(1, Math.round(height * ratio));
                 }
 
-                const reader = new FileReader();
-                reader.onload = (event) => {
-                    const img = new Image();
-                    img.onload = () => {
-                        let width = img.width;
-                        let height = img.height;
+                const canvas = document.createElement('canvas');
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(0, 0, width, height);
+                ctx.drawImage(source, 0, 0, width, height);
 
-                        if (width > maxWidth) {
-                            height = Math.round((height * maxWidth) / width);
-                            width = maxWidth;
+                return new Promise((resolve) => {
+                    canvas.toBlob((webpBlob) => {
+                        if (webpBlob && webpBlob.type === 'image/webp') {
+                            const webpName = (file.name || 'photo').replace(/\.[^.]+$/, '') + '.webp';
+                            resolve(new File([webpBlob], webpName, { type: 'image/webp' }));
+                            return;
                         }
-
-                        const canvas = document.createElement('canvas');
-                        canvas.width = width;
-                        canvas.height = height;
-                        const ctx = canvas.getContext('2d');
-                        ctx.drawImage(img, 0, 0, width, height);
-
-                        canvas.toBlob((blob) => {
-                            if (!blob) {
+                        canvas.toBlob((jpgBlob) => {
+                            if (!jpgBlob) {
                                 resolve(file);
                                 return;
                             }
-                            const compressedName = file.name.replace(/\.[^.]+$/, '.jpg');
-                            resolve(new File([blob], compressedName, { type: 'image/jpeg' }));
-                        }, 'image/jpeg', quality);
-                    };
-                    img.onerror = () => resolve(file);
-                    img.src = event.target.result;
+                            const jpgName = (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg';
+                            resolve(new File([jpgBlob], jpgName, { type: 'image/jpeg' }));
+                        }, 'image/jpeg', 0.82);
+                    }, 'image/webp', quality);
+                });
+            };
+
+            try {
+                if (typeof createImageBitmap === 'function') {
+                    const bitmap = await createImageBitmap(file);
+                    const result = await renderToCompressedBlob(bitmap, bitmap.width, bitmap.height);
+                    bitmap.close();
+                    return result;
+                }
+            } catch (_) {}
+
+            return new Promise((resolve) => {
+                const objectUrl = URL.createObjectURL(file);
+                const img = new Image();
+                img.onload = async () => {
+                    const result = await renderToCompressedBlob(img, img.width, img.height);
+                    URL.revokeObjectURL(objectUrl);
+                    resolve(result);
                 };
-                reader.onerror = () => resolve(file);
-                reader.readAsDataURL(file);
+                img.onerror = () => {
+                    URL.revokeObjectURL(objectUrl);
+                    resolve(file);
+                };
+                img.src = objectUrl;
             });
         }
 
@@ -2780,7 +3283,7 @@
             const timeoutId = setTimeout(() => controller.abort(), 8000);
 
             try {
-                const res = await fetch('api.php', {
+                const res = await fetch(`api.php?_=${Date.now()}`, {
                     headers: getHeaders(),
                     cache: 'no-store',
                     signal: controller.signal
@@ -2796,7 +3299,10 @@
                     throw new Error('Invalid JSON payload');
                 }
 
-                const nextSignature = JSON.stringify(data.map(i => [i.id, i.status, i.title, i.image_url, i.reporter_email]));
+                const nextSignature = JSON.stringify(data.map(i => [
+                    i.id, i.status, i.title, i.image_url, i.reporter_email, i.created_at,
+                    (i.claims || []).map(c => [c.id, c.status, c.handover_pin])
+                ]));
                 const changed = nextSignature !== lastItemsSignature;
                 items = data;
 
@@ -2806,6 +3312,9 @@
                 if (forceRender || changed) {
                     lastItemsSignature = nextSignature;
                     renderAllViews();
+                    if (currentDetailItemId !== null && !document.getElementById('details-modal').classList.contains('hidden')) {
+                        viewDetails(currentDetailItemId);
+                    }
                 }
 
                 const hash = window.location.hash;
@@ -2864,7 +3373,7 @@
                 }
             });
 
-            if (tab === 'admin') fetchUsers();
+            if (tab === 'admin') fetchAdminData();
             if (tab === 'myreports') renderMyReports();
             refreshIcons();
 
@@ -2962,9 +3471,11 @@
             const filtered = getFilteredBrowseItems();
 
             filtered.sort((a, b) => {
-                if (sortBy === 'oldest') return new Date(a.date) - new Date(b.date);
+                const timeA = parseItemTimestamp(a.created_at || a.date)?.getTime() || 0;
+                const timeB = parseItemTimestamp(b.created_at || b.date)?.getTime() || 0;
+                if (sortBy === 'oldest') return timeA - timeB;
                 if (sortBy === 'title-az') return (a.title || '').localeCompare(b.title || '');
-                return new Date(b.date) - new Date(a.date);
+                return timeB - timeA;
             });
 
             const feed = document.getElementById('browse-feed');
@@ -2997,7 +3508,6 @@
                 return;
             }
             const headers = ['ID', 'Type', 'Status', 'Title', 'Item', 'Color', 'Location', 'Date', 'Reporter', 'Email', 'Phone', 'Description'];
-            // Prevent CSV formula injection (=, +, -, @)
             const esc = (v) => {
                 let s = String(v == null ? '' : v);
                 if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
@@ -3021,7 +3531,7 @@
         }
 
         /* ============================================================
-           SMART CROSS-MATCHER + SIMILAR ITEMS (ESCAPED)
+           SMART CROSS-MATCHER + SIMILAR ITEMS
            ============================================================ */
         function tokenize(text) {
             if (!text) return [];
@@ -3131,12 +3641,13 @@
                 return;
             }
 
-            const canResolvePair = currentUser !== null;
+            const isAdmin = currentUser && currentUser.role === 'admin';
             matcherFeed.innerHTML = matches.map(m => {
                 const tierLabel = m.score >= 80 ? 'VERY STRONG' : (m.score >= 60 ? 'STRONG' : 'POSSIBLE');
                 const tierBadge = m.score >= 80 ? 'badge-found' : (m.score >= 60 ? 'badge-admin' : 'badge-neutral');
                 const lostId = parseInt(m.lost.id, 10);
                 const foundId = parseInt(m.found.id, 10);
+                const canResolveDirectly = isAdmin || (currentUser && isItemOwner(m.lost) && isItemOwner(m.found));
                 return `
                 <div class="panel panel-gold-glow float-cell" style="padding: 16px; display: flex; flex-direction: column; gap: 12px;">
                     <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--border-subtle);">
@@ -3144,9 +3655,9 @@
                             <span class="badge ${tierBadge}">${m.score}% ${tierLabel}</span>
                             <span class="text-muted" style="font-size: 10px;">Smart Cross-Match</span>
                         </div>
-                        ${canResolvePair
-                            ? `<button onclick="resolvePair(${lostId}, ${foundId})" class="btn-admin" style="padding: 6px 12px; border-radius: 8px; font-size: 12px;">Confirm Pair &amp; Resolve</button>`
-                            : `<span class="text-muted" style="font-size: 10px; font-style: italic;">Log in to resolve match</span>`
+                        ${canResolveDirectly
+                            ? `<button onclick="resolvePair(${lostId}, ${foundId})" class="btn-admin" style="padding: 6px 12px; border-radius: 8px; font-size: 12px;">Admin Resolve Pair</button>`
+                            : `<button onclick="viewDetails(${foundId})" class="btn-found-soft" style="padding: 6px 12px; border-radius: 8px; font-size: 12px;">Verify &amp; Claim Found Item</button>`
                         }
                     </div>
 
@@ -3220,16 +3731,112 @@
                 .slice(0, limit);
         }
 
+        /* ============================================================
+           MY REPORTS & CLAIM / HANDOVER PIN MANAGEMENT
+           ============================================================ */
         function renderMyReports() {
-            if (!currentUser) return;
+            const badgeEl = document.getElementById('badge-myclaims');
+            if (!currentUser) {
+                if (badgeEl) badgeEl.classList.add('hidden');
+                return;
+            }
+
+            const myItems = items.filter(i => isItemOwner(i));
+            const outgoingClaims = [];
+            let actionNeededCount = 0;
+
+            items.forEach(item => {
+                const claims = Array.isArray(item.claims) ? item.claims : [];
+                if (isItemOwner(item)) {
+                    claims.forEach(c => {
+                        if (c.status === 'pending' || (c.status === 'approved' && item.status !== 'resolved')) {
+                            actionNeededCount++;
+                        }
+                    });
+                } else {
+                    claims.forEach(c => {
+                        if (parseInt(c.claimant_id, 10) === parseInt(currentUser.id, 10)) {
+                            outgoingClaims.push({ item, claim: c });
+                            if (c.status === 'approved' && item.status !== 'resolved') {
+                                actionNeededCount++;
+                            }
+                        }
+                    });
+                }
+            });
+
+            if (badgeEl) {
+                if (actionNeededCount > 0) {
+                    badgeEl.innerText = actionNeededCount;
+                    badgeEl.classList.remove('hidden');
+                } else {
+                    badgeEl.classList.add('hidden');
+                }
+            }
+
+            // Render Outgoing Claims (with 4-digit Handover PIN)
+            const myClaimsSection = document.getElementById('myclaims-section');
+            const myClaimsFeed = document.getElementById('myclaims-feed');
+            if (outgoingClaims.length > 0) {
+                myClaimsSection.classList.remove('hidden');
+                myClaimsFeed.innerHTML = outgoingClaims.map(({ item, claim }) => {
+                    const isResolved = item.status === 'resolved';
+                    const statusBadge = isResolved
+                        ? `<span class="badge badge-admin">HANDOVER COMPLETED</span>`
+                        : (claim.status === 'approved'
+                            ? `<span class="badge badge-found">APPROVED &bull; READY FOR PICKUP</span>`
+                            : (claim.status === 'rejected'
+                                ? `<span class="badge badge-lost">REJECTED</span>`
+                                : `<span class="badge badge-neutral">PENDING FINDER REVIEW</span>`));
+
+                    return `
+                    <article class="item-card ${claim.status === 'approved' ? 'card-claimed' : 'card-found'}">
+                        <div>
+                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                                ${statusBadge}
+                                <span class="text-muted" style="font-size: 11px;">${escapeHTML(timeAgo(claim.created_at))}</span>
+                            </div>
+                            <h4 style="margin: 8px 0 0; font-weight: 700; color: var(--text-white); font-size: 14px;">${escapeHTML(item.title)}</h4>
+                            <p class="text-muted" style="margin: 4px 0 0; font-size: 11px;">Location: ${escapeHTML(item.location)} &bull; Finder: ${escapeHTML(item.reporter_name || 'Campus Member')}</p>
+                            <div style="margin-top: 10px; background: var(--bg-black); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 9px 11px; font-size: 11px;">
+                                <div class="text-muted" style="font-size: 9px; font-weight: 700; text-transform: uppercase;">Your Verification Answer</div>
+                                <div style="color: var(--text-white); margin-top: 3px;">${escapeHTML(claim.answer)}</div>
+                            </div>
+                            ${claim.status === 'approved' && claim.handover_pin && !isResolved ? `
+                                <div style="margin-top: 10px; background: var(--bg-black); border: 1px solid var(--admin-gold-border); border-radius: 10px; padding: 10px 12px; text-align: center;">
+                                    <div class="text-admin" style="font-size: 10px; font-weight: 700; text-transform: uppercase; margin-bottom: 6px;">Your 4-Digit Handover PIN</div>
+                                    <div class="pin-box">${escapeHTML(claim.handover_pin)}</div>
+                                    <div class="text-muted" style="font-size: 10px; margin-top: 6px;">Share this PIN with the finder when collecting your item on campus.</div>
+                                </div>
+                            ` : ''}
+                        </div>
+                        <div style="padding-top: 10px; border-top: 1px solid var(--table-row-border); display: flex; justify-content: space-between; align-items: center;">
+                            <button onclick="viewDetails(${parseInt(item.id, 10)})" class="btn-user-outline" style="padding: 5px 10px; border-radius: 8px; font-size: 12px;">View Item</button>
+                        </div>
+                    </article>
+                    `;
+                }).join('');
+            } else {
+                myClaimsSection.classList.add('hidden');
+            }
+
+            // Render My Submitted Reports (with incoming claim review & PIN verification)
             const myReportsFeed = document.getElementById('myreports-feed');
-            const myItems = items.filter(i => i.user_id && parseInt(i.user_id, 10) === parseInt(currentUser.id, 10));
             if (myItems.length === 0) {
                 myReportsFeed.innerHTML = `<div class="panel text-muted" style="grid-column: 1 / -1; padding: 32px; text-align: center; font-size: 12px;">You haven't submitted any reports yet.</div>`;
                 return;
             }
-            myReportsFeed.innerHTML = myItems.map(item => renderItemCard(item)).join('');
+            myReportsFeed.innerHTML = myItems.map(item => renderItemCard(item, true)).join('');
             refreshIcons();
+        }
+
+        /* ============================================================
+           ADMIN DIRECTORY & CLAIM AUDIT LOG
+           ============================================================ */
+        async function fetchAdminData() {
+            await runBuffered('Loading admin directory...', async () => {
+                await Promise.all([fetchUsers(), fetchAuditClaims()]);
+            });
         }
 
         async function fetchUsers() {
@@ -3253,7 +3860,7 @@
                         <td class="text-muted">${escapeHTML(u.created_at ? u.created_at.split(' ')[0] : 'N/A')}</td>
                         <td style="text-align: right;">
                             ${uid !== parseInt(currentUser.id, 10)
-                                ? `<button onclick="updateRole(${uid}, '${isAdminRole ? 'user' : 'admin'}')" class="${isAdminRole ? 'btn-lost-soft' : 'btn-admin-soft'}" style="padding: 5px 10px; border-radius: 8px; font-size: 11px;">
+                                ? `<button onclick="updateRole(this, ${uid}, '${isAdminRole ? 'user' : 'admin'}')" class="${isAdminRole ? 'btn-lost-soft' : 'btn-admin-soft'}" style="padding: 5px 10px; border-radius: 8px; font-size: 11px;">
                                     ${isAdminRole ? 'Demote to User' : 'Promote to Admin'}
                                 </button>`
                                 : `<span class="text-muted" style="font-size: 10px; font-style: italic;">Current Session</span>`
@@ -3267,38 +3874,217 @@
             }
         }
 
-        async function updateRole(userId, newRole) {
-            if (!confirm(`Are you sure you want to change this user's role to ${newRole}?`)) return;
+        async function fetchAuditClaims() {
+            if (!currentUser || currentUser.role !== 'admin') return;
             try {
-                const res = await fetch('api.php?action=update_user_role', {
-                    method: 'PUT',
-                    headers: getHeaders(true),
-                    body: JSON.stringify({ user_id: userId, role: newRole })
-                });
-                if (res.ok) {
-                    fetchUsers();
-                    showToast(`User role updated to ${newRole}`, 'success', 2200);
-                } else {
-                    const err = await res.json().catch(() => ({}));
-                    showToast(err.error || "Failed to update user role.", 'error', 2600);
+                const res = await fetch('api.php?action=audit_claims', { headers: getHeaders(), cache: 'no-store' });
+                if (!res.ok) return;
+                const logs = await res.json();
+                const tbody = document.getElementById('admin-claims-table-body');
+                if (!logs.length) {
+                    tbody.innerHTML = `<tr><td colspan="6" class="text-muted" style="text-align: center; padding: 20px;">No claim attempts logged yet.</td></tr>`;
+                    return;
                 }
+                tbody.innerHTML = logs.map(l => {
+                    const rejectedCount = parseInt(l.rejected_count || 0, 10);
+                    const statusBadge = l.status === 'approved'
+                        ? `<span class="badge badge-found">APPROVED</span>`
+                        : (l.status === 'rejected'
+                            ? `<span class="badge badge-lost">REJECTED</span>`
+                            : `<span class="badge badge-admin">PENDING</span>`);
+                    return `
+                    <tr>
+                        <td class="text-muted" style="white-space: nowrap;">${escapeHTML(timeAgo(l.created_at))}</td>
+                        <td>
+                            <div style="font-weight: 600; color: var(--text-white);">${escapeHTML(l.claimant_name)}</div>
+                            <div class="text-brand" style="font-size: 11px;">${escapeHTML(l.claimant_email)}</div>
+                            ${rejectedCount >= 2 ? `<span class="badge badge-lost" style="margin-top: 4px;">${rejectedCount} Rejected Claims</span>` : ''}
+                        </td>
+                        <td style="color: var(--text-white); font-weight: 600;">#${parseInt(l.item_id, 10)} ${escapeHTML(l.item_title)}</td>
+                        <td class="text-muted" style="max-width: 240px;">${escapeHTML(l.answer)}</td>
+                        <td class="text-muted" style="font-family: monospace;">${escapeHTML(l.ip_address || 'N/A')}</td>
+                        <td>${statusBadge}</td>
+                    </tr>
+                `;}).join('');
             } catch (e) {
-                console.error("Update role error:", e);
+                console.error("Failed to fetch audit claims:", e);
             }
         }
 
+        async function updateRole(btnEl, userId, newRole) {
+            if (!confirm(`Are you sure you want to change this user's role to ${newRole}?`)) return;
+            await runBuffered('Updating user role...', async () => {
+                try {
+                    const res = await fetch('api.php?action=update_user_role', {
+                        method: 'PUT',
+                        headers: getHeaders(true),
+                        body: JSON.stringify({ user_id: userId, role: newRole })
+                    });
+                    if (res.ok) {
+                        await fetchUsers();
+                        showToast(`User role updated to ${newRole}`, 'success', 2200);
+                    } else {
+                        const err = await res.json().catch(() => ({}));
+                        showToast(err.error || "Failed to update user role.", 'error', 2600);
+                    }
+                } catch (e) {
+                    console.error("Update role error:", e);
+                }
+            }, btnEl, 'Updating...');
+        }
+
         /* ============================================================
-           CARD & COMPACT LIST ROW RENDERERS (XSS-HARDENED)
+           CLAIMS & HANDOVER PIN ACTIONS
            ============================================================ */
-        function renderItemCard(item) {
+        async function submitItemClaim(e, itemId) {
+            e.preventDefault();
+            if (!requireAuth('claim this item')) return;
+            const input = document.getElementById(`claim-answer-${itemId}`);
+            const answer = input ? input.value.trim() : '';
+            if (!answer) {
+                showToast('Please enter your verification details first.', 'warning', 2500);
+                return;
+            }
+            await runBuffered('Submitting verification claim...', async () => {
+                try {
+                    const res = await fetch('api.php?action=submit_claim', {
+                        method: 'POST',
+                        headers: getHeaders(true),
+                        body: JSON.stringify({ item_id: itemId, answer })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.success) {
+                        showToast(data.message || 'Claim submitted!', 'success', 3200);
+                        await fetchItems(true);
+                    } else {
+                        showToast(data.error || 'Failed to submit claim.', 'error', 3000);
+                    }
+                } catch (err) {
+                    showToast('Connection error while submitting claim.', 'error', 2800);
+                }
+            }, e, 'Submitting...');
+        }
+
+        async function reviewClaim(btnEl, claimId, decision) {
+            if (!requireAuth('review claims')) return;
+            await runBuffered(
+                decision === 'approved' ? 'Approving claim & generating PIN...' : 'Rejecting claim...',
+                async () => {
+                    try {
+                        const res = await fetch('api.php?action=review_claim', {
+                            method: 'PUT',
+                            headers: getHeaders(true),
+                            body: JSON.stringify({ claim_id: claimId, decision })
+                        });
+                        const data = await res.json();
+                        if (res.ok && data.success) {
+                            showToast(data.message || `Claim ${decision}`, 'success', 3200);
+                            await fetchItems(true);
+                        } else {
+                            showToast(data.error || 'Failed to review claim.', 'error', 2800);
+                        }
+                    } catch (err) {
+                        showToast('Connection error while reviewing claim.', 'error', 2800);
+                    }
+                },
+                btnEl,
+                decision === 'approved' ? 'Approving...' : 'Rejecting...'
+            );
+        }
+
+        async function verifyHandoverPin(e, claimId) {
+            e.preventDefault();
+            if (!requireAuth('verify handover PIN')) return;
+            const input = document.getElementById(`handover-pin-input-${claimId}`);
+            const pin = input ? input.value.trim() : '';
+            if (!/^\d{4}$/.test(pin)) {
+                showToast('Enter the 4-digit PIN shown by the claimant.', 'warning', 2600);
+                return;
+            }
+            await runBuffered('Verifying 4-digit Handover PIN...', async () => {
+                try {
+                    const res = await fetch('api.php?action=verify_handover', {
+                        method: 'PUT',
+                        headers: getHeaders(true),
+                        body: JSON.stringify({ claim_id: claimId, pin })
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.success) {
+                        showToast(data.message || 'Handover confirmed & item claimed!', 'success', 3200);
+                        await fetchItems(true);
+                    } else {
+                        showToast(data.error || 'Incorrect Handover PIN.', 'error', 3000);
+                    }
+                } catch (err) {
+                    showToast('Connection error while verifying PIN.', 'error', 2800);
+                }
+            }, e, 'Verifying...');
+        }
+
+        function renderFinderClaimsPanel(item) {
+            const claims = Array.isArray(item.claims) ? item.claims : [];
+            if (!claims.length || item.status === 'resolved') return '';
+
+            return `
+                <div style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--admin-gold-border); display: flex; flex-direction: column; gap: 8px;">
+                    <div class="text-admin" style="font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em;">
+                        Verification Claims (${claims.length})
+                    </div>
+                    ${item.secret_question ? `
+                        <div style="font-size: 11px; color: var(--text-muted); background: var(--bg-black); padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border-subtle);">
+                            <strong class="text-admin">Your Question:</strong> ${escapeHTML(item.secret_question)}
+                        </div>
+                    ` : ''}
+                    ${claims.map(c => {
+                        const cid = parseInt(c.id, 10);
+                        if (c.status === 'rejected') {
+                            return `<div class="text-muted" style="font-size: 11px; opacity: 0.65;">Rejected claim from ${escapeHTML(c.claimant_email)}</div>`;
+                        }
+                        if (c.status === 'approved') {
+                            return `
+                                <div style="background: var(--bg-black); border: 1px solid var(--found-green-border); border-radius: 10px; padding: 9px 10px; font-size: 11px;">
+                                    <div style="font-weight: 700; color: var(--found-green-bright);">Approved: ${escapeHTML(c.claimant_name)} (${escapeHTML(c.claimant_email)})</div>
+                                    <div class="text-muted" style="margin-top: 3px;">Answer: "${escapeHTML(c.answer)}"</div>
+                                    <form onsubmit="verifyHandoverPin(event, ${cid})" style="display: flex; gap: 6px; margin-top: 8px;">
+                                        <input type="text" id="handover-pin-input-${cid}" maxlength="4" inputmode="numeric" pattern="[0-9]{4}" required placeholder="4-digit PIN" class="input-field" style="padding: 5px 8px; font-size: 12px; font-family: monospace; letter-spacing: 0.2em; max-width: 120px;">
+                                        <button type="submit" class="btn-found" style="padding: 5px 10px; border-radius: 8px; font-size: 11px; white-space: nowrap;">Confirm Handover</button>
+                                    </form>
+                                </div>
+                            `;
+                        }
+                        return `
+                            <div style="background: var(--bg-black); border: 1px solid var(--admin-gold-border); border-radius: 10px; padding: 9px 10px; font-size: 11px;">
+                                <div style="font-weight: 700; color: var(--text-white);">${escapeHTML(c.claimant_name)} <span class="text-brand">(${escapeHTML(c.claimant_email)})</span></div>
+                                <div style="color: var(--text-white); margin-top: 4px; background: var(--bg-surface); padding: 6px 8px; border-radius: 6px;">"${escapeHTML(c.answer)}"</div>
+                                <div style="display: flex; gap: 6px; margin-top: 8px;">
+                                    <button type="button" onclick="reviewClaim(this, ${cid}, 'approved')" class="btn-found" style="padding: 4px 10px; border-radius: 7px; font-size: 11px;">Approve &amp; Issue PIN</button>
+                                    <button type="button" onclick="reviewClaim(this, ${cid}, 'rejected')" class="btn-lost-soft" style="padding: 4px 10px; border-radius: 7px; font-size: 11px;">Reject</button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+        }
+
+        /* ============================================================
+           CARD & COMPACT LIST ROW RENDERERS
+           - Claimed (resolved) items show ONLY database text fields:
+             NO image and NO icon in place of the image.
+           ============================================================ */
+        function renderItemCard(item, showOwnerClaims = false) {
             const itemId = parseInt(item.id, 10);
             const isLost = item.type === 'lost';
             const isResolved = item.status === 'resolved';
             const itemType = item.item || item.category || 'N/A';
-            const safeImg = sanitizeImageUrl(item.image_url);
-            const isOwner = currentUser && item.user_id && (parseInt(item.user_id, 10) === parseInt(currentUser.id, 10));
+            const timestamp = item.created_at || item.date;
+            const safeImg = isResolved ? '' : sanitizeImageUrl(item.image_url);
             const isAdmin = currentUser && currentUser.role === 'admin';
+            const isOwner = currentUser && isItemOwner(item);
             const canModify = currentUser && (isOwner || isAdmin);
+            const pendingCount = (isOwner || isAdmin)
+                ? (item.claims || []).filter(c => c.status === 'pending' || (c.status === 'approved' && !isResolved)).length
+                : 0;
 
             const cardClass = isResolved ? 'card-claimed' : (isLost ? 'card-lost' : 'card-found');
             const badgeClass = isResolved ? 'badge-admin' : (isLost ? 'badge-lost' : 'badge-found');
@@ -3316,8 +4102,11 @@
                             </div>
                         ` : ''}
                         <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-                            <span class="badge ${badgeClass}">${isResolved ? 'Claimed' : escapeHTML(item.type).toUpperCase()}</span>
-                            <span class="text-muted" style="font-size: 11px; font-weight: 500;" title="${escapeHTML(item.date)}">${escapeHTML(timeAgo(item.date))}</span>
+                            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                                <span class="badge ${badgeClass}">${isResolved ? 'Claimed' : escapeHTML(item.type).toUpperCase()}</span>
+                                ${pendingCount > 0 ? `<span class="badge badge-admin">${pendingCount} Claim${pendingCount > 1 ? 's' : ''}</span>` : ''}
+                            </div>
+                            <span class="text-muted" style="font-size: 11px; font-weight: 500;" title="${escapeHTML(item.date)}">${escapeHTML(timeAgo(timestamp))}</span>
                         </div>
                         <h4 class="line-clamp-1" style="margin: 8px 0 0; font-weight: 700; color: var(--text-white); font-size: 14px;">${escapeHTML(item.title)}</h4>
                         <p class="text-muted line-clamp-2" style="margin: 4px 0 0; font-size: 12px; line-height: 1.45;">${escapeHTML(item.description || 'No additional details provided.')}</p>
@@ -3327,12 +4116,14 @@
                             <span class="tag-chip">${escapeHTML(item.color)}</span>
                             <span class="tag-chip">${escapeHTML(item.location)}</span>
                         </div>
+
+                        ${showOwnerClaims && (isOwner || isAdmin) ? renderFinderClaimsPanel(item) : ''}
                     </div>
 
                     <div style="padding-top: 12px; border-top: 1px solid var(--table-row-border); display: flex; align-items: center; justify-content: space-between; font-size: 12px;">
                         <button onclick="viewDetails(${itemId})" class="btn-user-outline" style="padding: 5px 10px; border-radius: 8px; font-size: 12px; display: inline-flex; align-items: center; gap: 5px;">
                             <i data-lucide="eye" style="width: 14px; height: 14px;"></i>
-                            <span>Details</span>
+                            <span>${(!isResolved && !isLost && !isOwner) ? 'Details / Claim' : 'Details'}</span>
                         </button>
                         ${canModify ? `
                             <div style="display: flex; align-items: center; gap: 6px;">
@@ -3356,10 +4147,10 @@
             const isLost = item.type === 'lost';
             const isResolved = item.status === 'resolved';
             const itemType = item.item || item.category || 'N/A';
-            const safeImg = sanitizeImageUrl(item.image_url);
-            const isOwner = currentUser && item.user_id && (parseInt(item.user_id, 10) === parseInt(currentUser.id, 10));
+            const timestamp = item.created_at || item.date;
+            const safeImg = isResolved ? '' : sanitizeImageUrl(item.image_url);
             const isAdmin = currentUser && currentUser.role === 'admin';
-            const canModify = currentUser && (isOwner || isAdmin);
+            const canModify = currentUser && (isItemOwner(item) || isAdmin);
 
             const cardClass = isResolved ? 'card-claimed' : (isLost ? 'card-lost' : 'card-found');
             const badgeClass = isResolved ? 'badge-admin' : (isLost ? 'badge-lost' : 'badge-found');
@@ -3367,30 +4158,31 @@
             return `
                 <article class="item-row ${cardClass}" style="cursor: pointer;" onclick="viewDetails(${itemId})">
                     <div style="display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1;">
-                        ${safeImg
-                            ? `<img src="${escapeHTML(safeImg)}" alt="" loading="lazy" style="width: 46px; height: 46px; border-radius: 10px; object-fit: cover; border: 1px solid var(--border-subtle); flex-shrink: 0;">`
-                            : `<div style="width: 46px; height: 46px; border-radius: 10px; background: var(--bg-black); border: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                                <i data-lucide="${isLost ? 'alert-triangle' : 'package'}" class="${isLost ? 'text-lost' : 'text-found'}" style="width: 18px; height: 18px;"></i>
-                               </div>`
-                        }
+                        ${!isResolved ? (
+                            safeImg
+                                ? `<img src="${escapeHTML(safeImg)}" alt="" loading="lazy" style="width: 46px; height: 46px; border-radius: 10px; object-fit: cover; border: 1px solid var(--border-subtle); flex-shrink: 0;">`
+                                : `<div style="width: 46px; height: 46px; border-radius: 10px; background: var(--bg-black); border: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                    <i data-lucide="${isLost ? 'alert-triangle' : 'package'}" class="${isLost ? 'text-lost' : 'text-found'}" style="width: 18px; height: 18px;"></i>
+                                   </div>`
+                        ) : ''}
                         <div style="min-width: 0; flex: 1;">
                             <div style="display: flex; align-items: center; gap: 8px;">
                                 <span class="badge ${badgeClass}">${isResolved ? 'Claimed' : escapeHTML(item.type).toUpperCase()}</span>
                                 <h4 class="line-clamp-1" style="margin: 0; font-weight: 700; color: var(--text-white); font-size: 13px;">${escapeHTML(item.title)}</h4>
                             </div>
                             <div class="text-muted line-clamp-1" style="font-size: 11px; margin-top: 4px;">
-                                ${escapeHTML(itemType)} &bull; ${escapeHTML(item.color)} &bull; ${escapeHTML(item.location)} &bull; ${escapeHTML(timeAgo(item.date))}
+                                ${escapeHTML(itemType)} &bull; ${escapeHTML(item.color)} &bull; ${escapeHTML(item.location)} &bull; ${escapeHTML(timeAgo(timestamp))}
                             </div>
                         </div>
                     </div>
-                    <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;" onclick="event.stopPropagation();">
+                    <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;" onclick="event.stopPropagation()">
                         <button onclick="viewDetails(${itemId})" class="btn-user-outline" style="padding: 6px 10px; border-radius: 8px; font-size: 11px;">Details</button>
-                        ${canModify && !isResolved ? `
-                            <button onclick="markResolved(${itemId})" class="btn-found-soft" style="padding: 6px; border-radius: 8px; display: flex;" title="Mark Claimed">
-                                <i data-lucide="check" style="width: 14px; height: 14px;"></i>
-                            </button>
-                        ` : ''}
                         ${canModify ? `
+                            ${!isResolved ? `
+                                <button onclick="markResolved(${itemId})" class="btn-found-soft" style="padding: 6px; border-radius: 8px; display: flex;" title="Mark Claimed">
+                                    <i data-lucide="check" style="width: 14px; height: 14px;"></i>
+                                </button>
+                            ` : ''}
                             <button onclick="deleteRecord(${itemId})" class="btn-lost-soft" style="padding: 6px; border-radius: 8px; display: flex;" title="Delete">
                                 <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
                             </button>
@@ -3401,156 +4193,33 @@
         }
 
         /* ============================================================
-           ITEM DETAILS, QR CODE, SHARE & SIMILAR REPORTS
-           ============================================================ */
-        function viewDetails(id) {
-            const item = items.find(i => i.id == id);
-            if (!item) return;
-            currentDetailItemId = parseInt(item.id, 10);
-            const itemType = item.item || item.category || 'N/A';
-            const isResolved = item.status === 'resolved';
-            const isLost = item.type === 'lost';
-            const safeImg = sanitizeImageUrl(item.image_url);
-            const badgeClass = isResolved ? 'badge-admin' : (isLost ? 'badge-lost' : 'badge-found');
-
-            document.getElementById('qr-panel').classList.add('hidden');
-
-            const contactHtml = currentUser
-                ? `
-                    <div style="color: var(--text-white); font-weight: 600; margin-top: 4px;">${escapeHTML(item.reporter_name || 'Campus Member')}</div>
-                    <div class="text-brand">${escapeHTML(item.reporter_email || 'Protected')}</div>
-                    <div class="text-muted" style="margin-top: 2px;">${escapeHTML(item.reporter_phone || 'N/A')}</div>
-                  `
-                : `
-                    <div class="text-muted" style="margin-top: 4px;">
-                        Contact details are protected.
-                        <button type="button" onclick="closeDetailsModal(); openAuthModal('login');" class="text-brand" style="background: none; border: none; padding: 0; text-decoration: underline; font-weight: 700;">Log in</button>
-                        to view reporter email &amp; phone.
-                    </div>
-                  `;
-
-            const content = document.getElementById('details-content');
-            content.innerHTML = `
-                ${safeImg ? `
-                    <div class="item-thumb" style="height: 190px; margin-bottom: 4px;" data-img="${escapeHTML(safeImg)}">
-                        <img src="${escapeHTML(safeImg)}" alt="${escapeHTML(item.title)}" loading="lazy" decoding="async">
-                        <div class="item-thumb-overlay">
-                            <i data-lucide="zoom-in" class="text-admin" style="width: 16px; height: 16px;"></i>
-                            <span>Expand Image</span>
-                        </div>
-                    </div>
-                ` : ''}
-                <div>
-                    <span class="badge ${badgeClass}">${isResolved ? 'CLAIMED' : escapeHTML(item.type).toUpperCase()}</span>
-                    <h2 style="margin: 8px 0 0; font-size: 16px; font-weight: 700; color: var(--text-white);">${escapeHTML(item.title)}</h2>
-                    <div class="text-muted" style="font-size: 11px; margin-top: 2px;">Reported ${escapeHTML(timeAgo(item.date))} (${escapeHTML(item.date)})</div>
-                </div>
-                <div style="background: var(--bg-black); padding: 12px; border-radius: 12px; border: 1px solid var(--border-subtle); font-size: 12px; display: flex; flex-direction: column; gap: 6px;" class="text-muted">
-                    <div><strong class="text-white">Item:</strong> ${escapeHTML(itemType)}</div>
-                    <div><strong class="text-white">Color:</strong> ${escapeHTML(item.color)}</div>
-                    <div><strong class="text-white">Location:</strong> ${escapeHTML(item.location)}</div>
-                </div>
-                <div style="background: var(--bg-black); padding: 12px; border-radius: 12px; border: 1px solid var(--border-subtle); font-size: 12px;">
-                    <div class="text-muted" style="font-size: 10px; font-weight: 700; text-transform: uppercase;">Reporter Contact Information</div>
-                    ${contactHtml}
-                </div>
-                <div style="background: var(--bg-black); padding: 12px; border-radius: 12px; border: 1px solid var(--border-subtle); font-size: 12px; color: var(--text-white);">
-                    <div class="text-muted" style="font-size: 10px; font-weight: 700; text-transform: uppercase; margin-bottom: 4px;">Description</div>
-                    <div style="line-height: 1.5;">${escapeHTML(item.description || 'No additional details.')}</div>
-                </div>
-            `;
-
-            const similarSection = document.getElementById('similar-items-section');
-            const similarList = document.getElementById('similar-items-list');
-            const similar = computeSimilarItems(item);
-            if (similar.length > 0) {
-                similarSection.classList.remove('hidden');
-                similarList.innerHTML = similar.map(s => `
-                    <div onclick="viewDetails(${parseInt(s.item.id, 10)})" class="float-cell" style="cursor: pointer; background: var(--bg-black); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 9px 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-                        <div style="min-width: 0;">
-                            <div style="font-size: 12px; font-weight: 700; color: var(--text-white);" class="line-clamp-1">${escapeHTML(s.item.title)}</div>
-                            <div class="text-muted" style="font-size: 10px; margin-top: 2px;">${escapeHTML(s.item.type).toUpperCase()} &bull; ${escapeHTML(s.reasons.join(' • '))}</div>
-                        </div>
-                        <span class="badge badge-admin" style="flex-shrink: 0;">${s.score}%</span>
-                    </div>
-                `).join('');
-            } else {
-                similarSection.classList.add('hidden');
-            }
-
-            document.getElementById('details-modal').classList.remove('hidden');
-            lockBodyScroll(true);
-            refreshIcons();
-        }
-
-        function closeDetailsModal() {
-            document.getElementById('details-modal').classList.add('hidden');
-            document.getElementById('qr-panel').classList.add('hidden');
-            currentDetailItemId = null;
-            lockBodyScroll(false);
-        }
-
-        function showItemQR() {
-            if (currentDetailItemId == null) return;
-            const panel = document.getElementById('qr-panel');
-            const container = document.getElementById('qr-code-container');
-            panel.classList.toggle('hidden');
-            if (panel.classList.contains('hidden')) return;
-
-            if (typeof QRCode === 'undefined' || window.__qrUnavailable) {
-                container.style.background = 'transparent';
-                container.innerHTML = '<span class="text-muted" style="font-size: 11px;">QR library unavailable offline. Use the Share button instead.</span>';
-                return;
-            }
-            const url = window.location.href.split('#')[0].split('?')[0] + '#item-' + currentDetailItemId;
-            container.style.background = '#ffffff';
-            container.innerHTML = '';
-            new QRCode(container, {
-                text: url,
-                width: 148,
-                height: 148,
-                colorDark: '#0b1120',
-                colorLight: '#ffffff',
-                correctLevel: QRCode.CorrectLevel.M
-            });
-        }
-
-        function shareCurrentItem() {
-            if (currentDetailItemId == null) return;
-            const item = items.find(i => i.id == currentDetailItemId);
-            if (!item) return;
-            const url = window.location.origin + window.location.pathname + '#item-' + item.id;
-            const text = `ReclaimX: ${item.title} (${item.type.toUpperCase()}) - ${item.location}`;
-
-            if (navigator.share) {
-                navigator.share({ title: 'ReclaimX Item', text, url }).catch(() => {});
-            } else if (navigator.clipboard) {
-                navigator.clipboard.writeText(url)
-                    .then(() => showToast('Direct item link copied to clipboard', 'success', 2200))
-                    .catch(() => showToast('Could not copy link', 'error', 2200));
-            }
-        }
-
-        /* ============================================================
-           REPORT FORM SUBMISSION & CRUD
+           REPORT MODAL & SUBMIT
            ============================================================ */
         function resetReportFormFields() {
             const form = document.getElementById('report-form');
             if (form) form.reset();
 
-            ['form-title', 'form-name', 'form-phone', 'form-email', 'form-desc'].forEach(id => {
+            ['form-item', 'form-color', 'form-location'].forEach(id => {
                 const el = document.getElementById(id);
-                if (el) el.value = '';
+                if (el) el.selectedIndex = 0;
             });
 
-            ['item', 'color', 'location'].forEach(field => {
-                const selectEl = document.getElementById(`form-${field}`);
-                const otherInput = document.getElementById(`form-${field}-other`);
-                if (selectEl) selectEl.selectedIndex = 0;
-                if (otherInput) {
-                    otherInput.classList.add('hidden');
-                    otherInput.required = false;
-                    otherInput.value = '';
+            ['item', 'color', 'location'].forEach(f => {
+                const otherEl = document.getElementById(`form-${f}-other`);
+                if (otherEl) {
+                    otherEl.classList.add('hidden');
+                    otherEl.required = false;
+                    otherEl.value = '';
+                }
+            });
+
+            ['form-title', 'form-name', 'form-phone', 'form-email', 'form-desc', 'form-secret-question'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.value = '';
+                    el.readOnly = false;
+                    el.style.opacity = '1';
+                    el.style.cursor = 'text';
                 }
             });
 
@@ -3558,11 +4227,17 @@
         }
 
         function openReportModal(type) {
-            if (!requireAuth(`report a ${type} item`)) return;
+            if (!requireAuth(`file a ${type} report`)) return;
 
             resetReportFormFields();
             document.getElementById('form-type').value = type;
-            document.getElementById('modal-title').innerText = `Report ${type === 'lost' ? 'Lost' : 'Found'} Item`;
+            document.getElementById('modal-title').innerText = type === 'lost' ? 'Report Lost Belonging' : 'Report Found Belonging';
+
+            // Show Blind Verification Secret Detail field for Found items
+            const secretField = document.getElementById('field-secret-question');
+            if (secretField) {
+                secretField.classList.toggle('hidden', type !== 'found');
+            }
 
             const submitBtn = document.getElementById('report-submit-btn');
             submitBtn.className = type === 'lost' ? 'btn-lost' : 'btn-found';
@@ -3572,16 +4247,15 @@
 
             const nameInput = document.getElementById('form-name');
             const emailInput = document.getElementById('form-email');
-
             if (currentUser) {
-                nameInput.value = currentUser.name || '';
+                nameInput.value = currentUser.name;
                 nameInput.readOnly = true;
-                nameInput.style.opacity = '0.7';
+                nameInput.style.opacity = '0.6';
                 nameInput.style.cursor = 'not-allowed';
 
-                emailInput.value = currentUser.email || '';
+                emailInput.value = currentUser.email;
                 emailInput.readOnly = true;
-                emailInput.style.opacity = '0.7';
+                emailInput.style.opacity = '0.6';
                 emailInput.style.cursor = 'not-allowed';
             }
 
@@ -3601,7 +4275,7 @@
             lockBodyScroll(false);
         }
 
-        function showSuccessModal() {
+        function openSuccessModal() {
             document.getElementById('success-modal').classList.remove('hidden');
             lockBodyScroll(true);
             refreshIcons();
@@ -3616,115 +4290,332 @@
             e.preventDefault();
             if (!requireAuth('submit a report')) return;
 
-            const submitBtn = document.getElementById('report-submit-btn');
-            const originalText = submitBtn.innerText;
-            submitBtn.disabled = true;
-            submitBtn.innerText = 'Uploading...';
+            await runBuffered('Uploading report...', async () => {
+                const itemVal = document.getElementById('form-item').value;
+                const colorVal = document.getElementById('form-color').value;
+                const locationVal = document.getElementById('form-location').value;
 
-            const getFieldValue = (field) => {
-                const selectVal = document.getElementById(`form-${field}`).value;
-                return selectVal === 'OTHER' ? document.getElementById(`form-${field}-other`).value.trim() : selectVal;
-            };
+                const finalItem = itemVal === 'OTHER' ? document.getElementById('form-item-other').value.trim() : itemVal;
+                const finalColor = colorVal === 'OTHER' ? document.getElementById('form-color-other').value.trim() : colorVal;
+                const finalLocation = locationVal === 'OTHER' ? document.getElementById('form-location-other').value.trim() : locationVal;
 
-            const formData = new FormData();
-            formData.append('type', document.getElementById('form-type').value);
-            formData.append('title', document.getElementById('form-title').value);
-            formData.append('item', getFieldValue('item'));
-            formData.append('color', getFieldValue('color'));
-            formData.append('location', getFieldValue('location'));
-            formData.append('date', new Date().toISOString().split('T')[0]);
-            formData.append('reporter_name', document.getElementById('form-name').value);
-            formData.append('reporter_email', document.getElementById('form-email').value);
-            formData.append('reporter_phone', document.getElementById('form-phone').value);
-            formData.append('description', document.getElementById('form-desc').value);
+                const formData = new FormData();
+                formData.append('type', document.getElementById('form-type').value);
+                formData.append('title', document.getElementById('form-title').value.trim());
+                formData.append('item', finalItem);
+                formData.append('color', finalColor);
+                formData.append('location', finalLocation);
+                formData.append('date', new Date().toISOString().split('T')[0]);
+                formData.append('reporter_name', currentUser.name);
+                formData.append('reporter_email', currentUser.email);
+                formData.append('reporter_phone', document.getElementById('form-phone').value.trim());
+                formData.append('description', document.getElementById('form-desc').value.trim());
+                formData.append('secret_question', document.getElementById('form-secret-question').value.trim());
 
-            const fileInput = document.getElementById('form-image');
-            if (fileInput && fileInput.files.length > 0) {
-                const optimizedFile = await compressImageFile(fileInput.files[0]);
-                formData.append('image', optimizedFile);
-            }
-
-            try {
-                const res = await fetch('api.php', { method: 'POST', headers: getHeaders(), body: formData });
-                if (res.ok) {
-                    closeModal();
-                    fetchItems(true);
-                    showSuccessModal();
-                } else {
-                    const err = await res.json().catch(() => ({}));
-                    showToast(err.error || "Submission failed", 'error', 3200);
+                if (selectedImageFile) {
+                    try {
+                        const compressed = await compressImageFile(selectedImageFile);
+                        formData.append('image', compressed || selectedImageFile);
+                    } catch (_) {
+                        formData.append('image', selectedImageFile);
+                    }
                 }
-            } catch (err) {
-                console.error("Submission failed:", err);
-                showToast("Connection error during submission", 'error', 3200);
-            } finally {
-                submitBtn.disabled = false;
-                submitBtn.innerText = originalText;
-            }
+
+                try {
+                    const res = await fetch('api.php', {
+                        method: 'POST',
+                        headers: getHeaders(false),
+                        body: formData
+                    });
+                    const data = await res.json();
+
+                    if (res.ok && data.success) {
+                        closeModal();
+                        openSuccessModal();
+                        await fetchItems(true);
+                    } else {
+                        showToast(data.error || "Failed to save report.", 'error', 3200);
+                    }
+                } catch (err) {
+                    console.error("Save error:", err);
+                    showToast("Server Connection Error.", 'error', 3200);
+                }
+            }, e, 'Uploading...');
         }
 
         async function markResolved(id) {
-            if (!requireAuth('mark items as claimed')) return;
-            try {
-                const res = await fetch('api.php', {
-                    method: 'PUT',
-                    headers: getHeaders(true),
-                    body: JSON.stringify({ id })
-                });
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                fetchItems(true);
-                showToast('Item marked as claimed!', 'success', 2400);
-            } catch (e) {
-                showToast('Failed to update item status', 'error', 2600);
-            }
+            if (!requireAuth('mark an item as claimed')) return;
+            await runBuffered('Marking item as claimed...', async () => {
+                try {
+                    const res = await fetch('api.php', {
+                        method: 'PUT',
+                        headers: getHeaders(true),
+                        body: JSON.stringify({ id })
+                    });
+                    if (res.ok) {
+                        await fetchItems(true);
+                        showToast('Marked as claimed (image removed after 7 days)', 'success', 2600);
+                    } else {
+                        const err = await res.json().catch(() => ({}));
+                        showToast(err.error || "Action denied.", 'error', 2600);
+                    }
+                } catch (err) {
+                    console.error("Update error:", err);
+                }
+            });
         }
 
-        async function resolvePair(id1, id2) {
-            if (!requireAuth('resolve matched pairs')) return;
-            try {
-                const [r1, r2] = await Promise.all([
-                    fetch('api.php', {
-                        method: 'PUT',
-                        headers: getHeaders(true),
-                        body: JSON.stringify({ id: id1 })
-                    }),
-                    fetch('api.php', {
-                        method: 'PUT',
-                        headers: getHeaders(true),
-                        body: JSON.stringify({ id: id2 })
-                    })
-                ]);
-                if (!r1.ok || !r2.ok) throw new Error('Update failed');
-                fetchItems(true);
-                showToast('Matched pair confirmed & reunited!', 'success', 2600);
-            } catch (e) {
-                showToast('Failed to resolve matched pair', 'error', 2600);
-            }
+        async function resolvePair(lostId, foundId) {
+            if (!requireAuth('resolve a match pair')) return;
+            await runBuffered('Resolving matched pair...', async () => {
+                try {
+                    const [res1, res2] = await Promise.all([
+                        fetch('api.php', { method: 'PUT', headers: getHeaders(true), body: JSON.stringify({ id: lostId }) }),
+                        fetch('api.php', { method: 'PUT', headers: getHeaders(true), body: JSON.stringify({ id: foundId }) })
+                    ]);
+                    if (res1.ok && res2.ok) {
+                        await fetchItems(true);
+                        showToast('Matched pair marked as claimed', 'success', 2400);
+                    } else {
+                        showToast("Permission denied to resolve one or both items.", 'error', 2800);
+                    }
+                } catch (err) {
+                    console.error("Pair resolution error:", err);
+                }
+            });
         }
 
         async function deleteRecord(id) {
-            if (!requireAuth('delete items')) return;
-            if (!confirm("Are you sure you want to delete this report?")) return;
-            try {
-                const res = await fetch('api.php', {
-                    method: 'DELETE',
-                    headers: getHeaders(true),
-                    body: JSON.stringify({ id })
-                });
-                if (res.ok) {
-                    fetchItems(true);
-                    showToast('Report deleted', 'info', 2200);
-                } else {
-                    const err = await res.json().catch(() => ({}));
-                    showToast(err.error || "Failed to delete report.", 'error', 2800);
+            if (!requireAuth('delete a report')) return;
+            if (!confirm("Permanently remove this report and its uploaded image?")) return;
+            await runBuffered('Deleting report...', async () => {
+                try {
+                    const res = await fetch('api.php', {
+                        method: 'DELETE',
+                        headers: getHeaders(true),
+                        body: JSON.stringify({ id })
+                    });
+                    if (res.ok) {
+                        await fetchItems(true);
+                        showToast('Report & image permanently deleted', 'info', 2400);
+                    } else {
+                        const err = await res.json().catch(() => ({}));
+                        showToast(err.error || "Permission denied.", 'error', 2600);
+                    }
+                } catch (err) {
+                    console.error("Delete error:", err);
                 }
-            } catch (e) {
-                showToast('Connection error while deleting report', 'error', 2600);
+            });
+        }
+
+        /* ============================================================
+           DETAILS MODAL + BLIND CLAIM FORM + HANDOVER PIN + QR + SHARE
+           - Claimed (resolved) items show ONLY database text fields
+             and do NOT render an image.
+           ============================================================ */
+        function viewDetails(id) {
+            const item = items.find(i => parseInt(i.id, 10) === parseInt(id, 10));
+            if (!item) return;
+
+            currentDetailItemId = parseInt(id, 10);
+            document.getElementById('qr-panel').classList.add('hidden');
+
+            const isLost = item.type === 'lost';
+            const isResolved = item.status === 'resolved';
+            const itemType = item.item || item.category || 'N/A';
+            const safeImg = isResolved ? '' : sanitizeImageUrl(item.image_url);
+            const isOwner = currentUser && isItemOwner(item);
+            const isAdmin = currentUser && currentUser.role === 'admin';
+            const claims = Array.isArray(item.claims) ? item.claims : [];
+            const myClaim = currentUser
+                ? claims.find(c => parseInt(c.claimant_id, 10) === parseInt(currentUser.id, 10))
+                : null;
+
+            const badgeClass = isResolved ? 'badge-admin' : (isLost ? 'badge-lost' : 'badge-found');
+
+            // Blind Verification & Claim UI for Found Items
+            let claimSectionHtml = '';
+            if (!isResolved && !isLost) {
+                if (isOwner || isAdmin) {
+                    claimSectionHtml = renderFinderClaimsPanel(item);
+                } else if (!currentUser) {
+                    claimSectionHtml = `
+                        <div style="background: var(--bg-black); border: 1px solid var(--admin-gold-border); border-radius: 12px; padding: 12px; font-size: 12px;">
+                            <div class="text-admin" style="font-weight: 700; margin-bottom: 4px;">Is this your belonging?</div>
+                            <p class="text-muted" style="margin: 0 0 8px; font-size: 11px;">Log in with your @hitam.org account to submit blind ownership verification and receive a 4-digit Handover PIN.</p>
+                            <button onclick="closeDetailsModal(); openAuthModal('login');" class="btn-admin" style="padding: 6px 12px; border-radius: 8px; font-size: 11px;">Log In to Claim Item</button>
+                        </div>
+                    `;
+                } else if (myClaim) {
+                    claimSectionHtml = `
+                        <div style="background: var(--bg-black); border: 1px solid ${myClaim.status === 'approved' ? 'var(--found-green-border)' : 'var(--admin-gold-border)'}; border-radius: 12px; padding: 12px; font-size: 12px;">
+                            <div style="display: flex; align-items: center; justify-content: space-between;">
+                                <span style="font-weight: 700; color: var(--text-white);">Your Ownership Claim</span>
+                                <span class="badge ${myClaim.status === 'approved' ? 'badge-found' : (myClaim.status === 'rejected' ? 'badge-lost' : 'badge-admin')}">${escapeHTML(myClaim.status).toUpperCase()}</span>
+                            </div>
+                            <p class="text-muted" style="margin: 6px 0 0; font-size: 11px;">Submitted answer: "${escapeHTML(myClaim.answer)}"</p>
+                            ${myClaim.status === 'approved' && myClaim.handover_pin ? `
+                                <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-subtle); text-align: center;">
+                                    <div class="text-admin" style="font-size: 10px; font-weight: 700; text-transform: uppercase; margin-bottom: 6px;">Your 4-Digit Handover PIN</div>
+                                    <div class="pin-box">${escapeHTML(myClaim.handover_pin)}</div>
+                                    <div class="text-muted" style="font-size: 10px; margin-top: 6px;">Show this PIN to the finder during campus handover to complete pickup.</div>
+                                </div>
+                            ` : ''}
+                        </div>
+                    `;
+                } else {
+                    claimSectionHtml = `
+                        <form onsubmit="submitItemClaim(event, ${currentDetailItemId})" style="background: var(--bg-black); border: 1px solid var(--found-green-border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
+                            <div style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--found-green-bright);">
+                                <i data-lucide="shield-check" style="width: 15px; height: 15px;"></i>
+                                <span>Claim This Found Item (Blind Verification)</span>
+                            </div>
+                            <p class="text-muted" style="margin: 0; font-size: 11px; line-height: 1.4;">
+                                Describe a unique hidden detail (e.g., wallpaper, sticker, engraved initials, contents, or serial digits) so the finder can confirm ownership.
+                            </p>
+                            <textarea id="claim-answer-${currentDetailItemId}" rows="2" required placeholder="Enter unique identifying details..." class="input-field" style="font-size: 12px; resize: none;"></textarea>
+                            <div style="display: flex; justify-content: flex-end;">
+                                <button type="submit" class="btn-found" style="padding: 7px 14px; border-radius: 9px; font-size: 12px;">Submit Verification Claim</button>
+                            </div>
+                        </form>
+                    `;
+                }
+            }
+
+            const contactHtml = currentUser
+                ? `
+                    <div style="font-weight: 600; color: var(--text-white); font-size: 13px;">${escapeHTML(item.reporter_name || 'Campus Member')}</div>
+                    <div class="text-brand" style="font-size: 12px; margin-top: 2px;">${escapeHTML(item.reporter_email || 'N/A')}</div>
+                    ${item.reporter_phone ? `<div class="text-muted" style="font-size: 12px; margin-top: 2px;">Phone: ${escapeHTML(item.reporter_phone)}</div>` : ''}
+                `
+                : `
+                    <div class="text-muted" style="font-size: 12px;">Reporter contact details are hidden for guests.</div>
+                    <button onclick="closeDetailsModal(); openAuthModal('login');" class="btn-user-outline" style="margin-top: 8px; padding: 6px 12px; border-radius: 8px; font-size: 11px;">Log In to View Contact &amp; Claim</button>
+                `;
+
+            document.getElementById('details-content').innerHTML = `
+                ${safeImg ? `
+                    <div class="item-thumb" style="margin-bottom: 4px;" data-img="${escapeHTML(safeImg)}">
+                        <img src="${escapeHTML(safeImg)}" alt="${escapeHTML(item.title)}">
+                        <div class="item-thumb-overlay">
+                            <i data-lucide="zoom-in" class="text-admin" style="width: 16px; height: 16px;"></i>
+                            <span>Expand Photo</span>
+                        </div>
+                    </div>
+                ` : ''}
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <span class="badge ${badgeClass}">${isResolved ? 'Claimed' : escapeHTML(item.type).toUpperCase()}</span>
+                    <span class="text-muted" style="font-size: 11px;">Reported ${escapeHTML(timeAgo(item.created_at || item.date))} (${escapeHTML(item.date)})</span>
+                </div>
+                <h4 style="margin: 0; font-size: 18px; font-weight: 700; color: var(--text-white);">${escapeHTML(item.title)}</h4>
+                <p style="margin: 0; font-size: 13px; color: var(--text-white); line-height: 1.5;">${escapeHTML(item.description || 'No description provided.')}</p>
+                <div class="three-col-grid" style="background: var(--bg-black); padding: 12px; border-radius: 12px; border: 1px solid var(--border-subtle); font-size: 12px;">
+                    <div><span class="text-muted" style="font-size: 10px; display: block;">Item</span><span style="color: var(--text-white); font-weight: 600;">${escapeHTML(itemType)}</span></div>
+                    <div><span class="text-muted" style="font-size: 10px; display: block;">Color</span><span style="color: var(--text-white); font-weight: 600;">${escapeHTML(item.color)}</span></div>
+                    <div><span class="text-muted" style="font-size: 10px; display: block;">Location</span><span style="color: var(--text-white); font-weight: 600;">${escapeHTML(item.location)}</span></div>
+                </div>
+                ${claimSectionHtml}
+                <div style="background: var(--bg-black); padding: 12px; border-radius: 12px; border: 1px solid var(--border-subtle); font-size: 12px;">
+                    <span class="text-muted" style="font-size: 10px; display: block; text-transform: uppercase; font-weight: 700; margin-bottom: 4px;">Reporter Contact</span>
+                    ${contactHtml}
+                </div>
+            `;
+
+            const similarSection = document.getElementById('similar-items-section');
+            const similarList = document.getElementById('similar-items-list');
+            const similar = computeSimilarItems(item, 3);
+            if (similar.length > 0) {
+                similarSection.classList.remove('hidden');
+                similarList.innerHTML = similar.map(s => {
+                    const sid = parseInt(s.item.id, 10);
+                    return `
+                    <div onclick="viewDetails(${sid})" class="float-cell" style="cursor: pointer; background: var(--bg-black); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 9px 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                        <div style="min-width: 0;">
+                            <div style="display: flex; align-items: center; gap: 6px;">
+                                <span class="badge ${s.item.type === 'lost' ? 'badge-lost' : 'badge-found'}" style="font-size: 9px; padding: 2px 6px;">${escapeHTML(s.item.type).toUpperCase()}</span>
+                                <span class="line-clamp-1" style="font-size: 12px; font-weight: 700; color: var(--text-white);">${escapeHTML(s.item.title)}</span>
+                            </div>
+                            <div class="text-muted" style="font-size: 10px; margin-top: 3px;">${escapeHTML(s.reasons.join(' • ') || s.item.location)}</div>
+                        </div>
+                        <span class="badge badge-admin" style="flex-shrink: 0;">${s.score}%</span>
+                    </div>
+                `;}).join('');
+            } else {
+                similarSection.classList.add('hidden');
+            }
+
+            document.getElementById('details-modal').classList.remove('hidden');
+            lockBodyScroll(true);
+            refreshIcons();
+        }
+
+        function closeDetailsModal() {
+            currentDetailItemId = null;
+            document.getElementById('details-modal').classList.add('hidden');
+            lockBodyScroll(false);
+        }
+
+        function getItemShareUrl(id) {
+            return `${window.location.origin}${window.location.pathname}#item-${id}`;
+        }
+
+        function showItemQR() {
+            if (currentDetailItemId === null) return;
+            const panel = document.getElementById('qr-panel');
+            const container = document.getElementById('qr-code-container');
+            if (!panel.classList.contains('hidden')) {
+                panel.classList.add('hidden');
+                return;
+            }
+            const shareUrl = getItemShareUrl(currentDetailItemId);
+            container.innerHTML = '';
+            if (window.QRCode && !window.__qrUnavailable) {
+                new QRCode(container, {
+                    text: shareUrl,
+                    width: 140,
+                    height: 140,
+                    colorDark: '#050505',
+                    colorLight: '#ffffff',
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+            } else {
+                container.innerHTML = `<div style="color:#050505; font-size:11px; font-weight:700; padding:8px; max-width:200px; word-break:break-all;">${escapeHTML(shareUrl)}</div>`;
+            }
+            panel.classList.remove('hidden');
+        }
+
+        async function shareCurrentItem() {
+            if (currentDetailItemId === null) return;
+            const shareUrl = getItemShareUrl(currentDetailItemId);
+            const item = items.find(i => parseInt(i.id, 10) === currentDetailItemId);
+            const title = item ? `ReclaimX: ${item.title}` : 'ReclaimX Campus Report';
+
+            if (navigator.share) {
+                try {
+                    await navigator.share({ title, url: shareUrl });
+                    return;
+                } catch (_) {}
+            }
+            try {
+                await navigator.clipboard.writeText(shareUrl);
+                showToast('Report link copied to clipboard', 'success', 2400);
+            } catch (_) {
+                showToast(shareUrl, 'info', 4000);
             }
         }
 
-        checkSession();
-        fetchItems(true);
+        /* ============================================================
+           INITIALIZATION WITH SKELETON & BUFFER
+           ============================================================ */
+        (async function init() {
+            const dashFeed = document.getElementById('dashboard-feed');
+            if (dashFeed) dashFeed.innerHTML = renderSkeletonCards(3);
+
+            await runBuffered('Loading ReclaimX portal...', async () => {
+                await checkSession();
+                await fetchItems(true);
+            });
+        })();
     </script>
 </body>
 </html>

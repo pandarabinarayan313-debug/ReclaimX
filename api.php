@@ -1,55 +1,24 @@
 <?php
-// Security Headers
-header('Content-Type: application/json; charset=utf-8');
-header('X-Content-Type-Options: nosniff');
-header('X-Frame-Options: DENY');
-header('Referrer-Policy: strict-origin-when-cross-origin');
+declare(strict_types=1);
 
-// Secure Session Cookie Configuration
-$isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-    || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https');
+date_default_timezone_set('UTC');
 
 session_set_cookie_params([
-    'lifetime' => 86400,
+    'lifetime' => 86400 * 7,
     'path'     => '/',
-    'secure'   => $isHttps,
     'httponly' => true,
-    'samesite' => 'Lax'
+    'samesite' => 'Lax',
 ]);
 session_start();
 
-if (empty($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 
-// Load PHPMailer
-use PHPMailer\PHPMailer\PHPMailer;
-use PHPMailer\PHPMailer\Exception;
-
-require_once __DIR__ . '/PHPMailer/src/Exception.php';
-require_once __DIR__ . '/PHPMailer/src/PHPMailer.php';
-require_once __DIR__ . '/PHPMailer/src/SMTP.php';
-
-// Load external config if available (keeps secrets out of GitHub)
-if (file_exists(__DIR__ . '/config.php')) {
-    require_once __DIR__ . '/config.php';
-}
-
-defined('DB_HOST')        || define('DB_HOST', 'localhost');
-defined('DB_NAME')        || define('DB_NAME', 'reclaimx');
-defined('DB_USER')        || define('DB_USER', 'root');
-defined('DB_PASS')        || define('DB_PASS', '');
-defined('ADMIN_SECRET')   || define('ADMIN_SECRET', 'CHANGE_THIS_STRONG_ADMIN_CODE');
-defined('CAMPUS_DOMAIN')  || define('CAMPUS_DOMAIN', '@college.edu');
-defined('SMTP_HOST')      || define('SMTP_HOST', 'smtp.gmail.com');
-defined('SMTP_PORT')      || define('SMTP_PORT', 587);
-defined('SMTP_USER')      || define('SMTP_USER', 'your-sender-email@gmail.com');
-defined('SMTP_PASS')      || define('SMTP_PASS', '');
-defined('SMTP_FROM_NAME') || define('SMTP_FROM_NAME', 'ReclaimX Campus Portal');
+require_once __DIR__ . '/config.php';
 
 try {
     $pdo = new PDO(
-        "mysql:host=" . DB_HOST . ";dbname=" . DB_NAME . ";charset=utf8mb4",
+        'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME . ';charset=utf8mb4',
         DB_USER,
         DB_PASS,
         [
@@ -58,14 +27,21 @@ try {
             PDO::ATTR_EMULATE_PREPARES   => false,
         ]
     );
-} catch (PDOException $e) {
+    $pdo->exec("SET time_zone = '+00:00'");
+} catch (Throwable $e) {
     http_response_code(500);
     echo json_encode(['error' => 'Database connection failed.']);
     exit;
 }
 
-// Helper Functions
-function jsonOut(array $data, int $code = 200): void {
+/* ============================================================
+   SECURITY & HELPER FUNCTIONS
+   ============================================================ */
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+
+function respond(array $data, int $code = 200): void {
     http_response_code($code);
     echo json_encode($data);
     exit;
@@ -73,221 +49,330 @@ function jsonOut(array $data, int $code = 200): void {
 
 function getJsonBody(): array {
     $raw = file_get_contents('php://input');
+    if (!$raw) return [];
     $decoded = json_decode($raw, true);
     return is_array($decoded) ? $decoded : [];
 }
 
-function requireCsrf(): void {
-    $headerToken = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
-    if (empty($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $headerToken)) {
-        jsonOut(['error' => 'Invalid or missing CSRF security token. Refresh the page and retry.'], 403);
+function verifyCsrf(): void {
+    $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+    if ($method === 'GET') return;
+    $token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
+    if (!$token || !hash_equals($_SESSION['csrf_token'], $token)) {
+        respond(['error' => 'Invalid or expired security token. Refresh the page.'], 403);
     }
+}
+
+function currentUser(): ?array {
+    return $_SESSION['user'] ?? null;
 }
 
 function requireLogin(): array {
-    if (empty($_SESSION['user']['id'])) {
-        jsonOut(['error' => 'Authentication required.'], 401);
-    }
-    return $_SESSION['user'];
+    $u = currentUser();
+    if (!$u) respond(['error' => 'Authentication required.'], 401);
+    return $u;
 }
 
 function requireAdmin(): array {
-    $user = requireLogin();
-    if (($user['role'] ?? '') !== 'admin') {
-        jsonOut(['error' => 'Administrator privileges required.'], 403);
-    }
-    return $user;
+    $u = requireLogin();
+    if (($u['role'] ?? '') !== 'admin') respond(['error' => 'Administrator privileges required.'], 403);
+    return $u;
 }
 
-function cleanStr(?string $val, int $maxLen = 255): string {
-    $val = trim((string)$val);
-    return mb_substr($val, 0, $maxLen, 'UTF-8');
-}
-
-function sendOtpEmail(string $toEmail, string $otp, string $purpose): bool {
-    if (SMTP_PASS === '' || SMTP_USER === '') {
-        return false;
+function getClientIp(): string {
+    if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+        $parts = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']);
+        return substr(trim($parts[0]), 0, 45);
     }
-
-    $mail = new PHPMailer(true);
-    try {
-        $mail->isSMTP();
-        $mail->Host       = SMTP_HOST;
-        $mail->SMTPAuth   = true;
-        $mail->Username   = SMTP_USER;
-        $mail->Password   = SMTP_PASS;
-        $mail->SMTPSecure = ((int)SMTP_PORT === 465)
-            ? PHPMailer::ENCRYPTION_SMTPS
-            : PHPMailer::ENCRYPTION_STARTTLS;
-        $mail->Port       = (int)SMTP_PORT;
-        $mail->CharSet    = 'UTF-8';
-
-        $mail->setFrom(SMTP_USER, SMTP_FROM_NAME);
-        $mail->addAddress($toEmail);
-
-        $isReset   = ($purpose === 'forgot_password');
-        $safeOtp   = htmlspecialchars($otp, ENT_QUOTES, 'UTF-8');
-        $titleText = $isReset ? 'Password Reset Verification Code' : 'Verify Your Campus Email';
-
-        $mail->isHTML(true);
-        $mail->Subject = $isReset
-            ? 'Password Reset Verification Code - ReclaimX'
-            : 'Account Email Verification Code - ReclaimX';
-
-        $mail->Body = "
-            <div style='font-family: Arial, sans-serif; max-width: 480px; margin: auto; padding: 24px; background: #0f172a; color: #f8fafc; border-radius: 12px;'>
-                <h2 style='color: #818cf8; margin-top: 0;'>{$titleText}</h2>
-                <p style='color: #cbd5e1; font-size: 14px;'>Use the 6-digit verification code below to continue on ReclaimX:</p>
-                <div style='background: #1e293b; border: 1px solid #334155; padding: 16px; text-align: center; border-radius: 8px; margin: 20px 0;'>
-                    <span style='font-size: 28px; font-weight: bold; letter-spacing: 6px; color: #34d399;'>{$safeOtp}</span>
-                </div>
-                <p style='color: #94a3b8; font-size: 12px;'>This code expires in 10 minutes. If you did not request this, please ignore this email.</p>
-            </div>
-        ";
-        $mail->AltBody = "Your ReclaimX 6-digit verification code is: {$otp} (expires in 10 minutes).";
-
-        $mail->send();
-        return true;
-    } catch (Exception $e) {
-        return false;
-    }
+    return substr($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0', 0, 45);
 }
-
-$method = $_SERVER['REQUEST_METHOD'];
-$action = $_GET['action'] ?? '';
 
 /* ============================================================
-   1. AUTHENTICATION & OTP ENDPOINTS
+   IMAGE STORAGE & 7-DAY CLAIMED PURGE HELPERS
    ============================================================ */
-if ($action === 'me' && $method === 'GET') {
-    if (!empty($_SESSION['user']['id'])) {
-        jsonOut(array_merge($_SESSION['user'], ['csrf_token' => $_SESSION['csrf_token']]));
+function deleteItemImage(?string $imageUrl): void {
+    if (!$imageUrl) return;
+    $clean = ltrim(trim($imageUrl), '/');
+    if (!preg_match('#^uploads/[a-zA-Z0-9_\-./]+$#', $clean) || str_contains($clean, '..')) {
+        return;
     }
-    jsonOut(['csrf_token' => $_SESSION['csrf_token']]);
+    $fullPath = __DIR__ . '/' . $clean;
+    if (is_file($fullPath)) {
+        @unlink($fullPath);
+    }
+}
+
+function cleanupClaimedImages(PDO $pdo): void {
+    $stmt = $pdo->query("
+        SELECT id, image_url
+        FROM items
+        WHERE status = 'resolved'
+          AND image_url IS NOT NULL
+          AND image_url <> ''
+          AND resolved_at IS NOT NULL
+          AND resolved_at <= (NOW() - INTERVAL 7 DAY)
+    ");
+    $expired = $stmt->fetchAll();
+    if (!$expired) return;
+
+    $upd = $pdo->prepare("UPDATE items SET image_url = NULL WHERE id = ?");
+    foreach ($expired as $row) {
+        deleteItemImage($row['image_url']);
+        $upd->execute([$row['id']]);
+    }
+}
+
+function saveUploadedImage(array $file): ?string {
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) return null;
+    if (($file['size'] ?? 0) > 8 * 1024 * 1024) {
+        respond(['error' => 'Image exceeds 8MB limit.'], 400);
+    }
+
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $mime  = $finfo->file($file['tmp_name']);
+    $allowed = [
+        'image/webp' => 'webp',
+        'image/jpeg' => 'jpg',
+        'image/png'  => 'png',
+        'image/gif'  => 'gif',
+    ];
+    if (!isset($allowed[$mime])) {
+        respond(['error' => 'Unsupported image format.'], 400);
+    }
+
+    $uploadDir = __DIR__ . '/uploads';
+    if (!is_dir($uploadDir)) {
+        mkdir($uploadDir, 0755, true);
+    }
+
+    $filename = bin2hex(random_bytes(16)) . '.' . $allowed[$mime];
+    $dest     = $uploadDir . '/' . $filename;
+    if (!move_uploaded_file($file['tmp_name'], $dest)) {
+        respond(['error' => 'Failed to save uploaded image.'], 500);
+    }
+    return 'uploads/' . $filename;
+}
+
+/* ============================================================
+   SMTP EMAIL DELIVERY (USES CONSTANTS FROM config.php)
+   ============================================================ */
+function smtpReadResponse($socket): string {
+    $response = '';
+    while (($line = fgets($socket, 515)) !== false) {
+        $response .= $line;
+        if (isset($line[3]) && $line[3] === ' ') {
+            break;
+        }
+    }
+    return $response;
+}
+
+function smtpSendCommand($socket, string $cmd, array $expectedCodes): bool {
+    fwrite($socket, $cmd . "\r\n");
+    $resp = smtpReadResponse($socket);
+    $code = (int)substr($resp, 0, 3);
+    return in_array($code, $expectedCodes, true);
+}
+
+function sendOtpMail(string $to, string $otp, string $purpose): bool {
+    $subject = ($purpose === 'forgot_password')
+        ? 'ReclaimX Password Reset OTP'
+        : 'ReclaimX Account Verification OTP';
+    $bodyText = "Your ReclaimX 6-digit verification code is: {$otp}\r\n\r\nThis code expires in 10 minutes.";
+
+    $fromEmail = defined('SMTP_USER') ? SMTP_USER : ('noreply' . CAMPUS_DOMAIN);
+    $fromName  = defined('SMTP_FROM_NAME') ? SMTP_FROM_NAME : 'ReclaimX Campus Portal';
+
+    // Fallback to native mail() if SMTP credentials are not configured yet
+    if (!defined('SMTP_HOST') || !defined('SMTP_PASS') || SMTP_PASS === '' || SMTP_PASS === 'xxxx xxxx xxxx xxxx') {
+        $headers = "From: {$fromName} <{$fromEmail}>\r\nContent-Type: text/plain; charset=UTF-8\r\n";
+        return @mail($to, $subject, $bodyText, $headers);
+    }
+
+    $host   = (string)SMTP_HOST;
+    $port   = defined('SMTP_PORT') ? (int)SMTP_PORT : 587;
+    $user   = (string)SMTP_USER;
+    $pass   = (string)SMTP_PASS;
+    $remote = ($port === 465) ? "ssl://{$host}:{$port}" : "tcp://{$host}:{$port}";
+
+    $socket = @stream_socket_client($remote, $errno, $errstr, 15);
+    if (!$socket) {
+        return false;
+    }
+
+    stream_set_timeout($socket, 15);
+    $greeting = smtpReadResponse($socket);
+    if ((int)substr($greeting, 0, 3) !== 220) {
+        fclose($socket);
+        return false;
+    }
+
+    $ehloHost = $_SERVER['SERVER_NAME'] ?? 'localhost';
+    if (!smtpSendCommand($socket, "EHLO {$ehloHost}", [250])) {
+        fclose($socket);
+        return false;
+    }
+
+    if ($port === 587) {
+        if (!smtpSendCommand($socket, 'STARTTLS', [220])) {
+            fclose($socket);
+            return false;
+        }
+        if (!stream_socket_enable_crypto($socket, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) {
+            fclose($socket);
+            return false;
+        }
+        if (!smtpSendCommand($socket, "EHLO {$ehloHost}", [250])) {
+            fclose($socket);
+            return false;
+        }
+    }
+
+    if (
+        !smtpSendCommand($socket, 'AUTH LOGIN', [334]) ||
+        !smtpSendCommand($socket, base64_encode($user), [334]) ||
+        !smtpSendCommand($socket, base64_encode($pass), [235]) ||
+        !smtpSendCommand($socket, "MAIL FROM:<{$fromEmail}>", [250]) ||
+        !smtpSendCommand($socket, "RCPT TO:<{$to}>", [250, 251]) ||
+        !smtpSendCommand($socket, 'DATA', [354])
+    ) {
+        fclose($socket);
+        return false;
+    }
+
+    $encodedSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
+    $message  = "From: \"{$fromName}\" <{$fromEmail}>\r\n";
+    $message .= "To: <{$to}>\r\n";
+    $message .= "Subject: {$encodedSubject}\r\n";
+    $message .= "MIME-Version: 1.0\r\n";
+    $message .= "Content-Type: text/plain; charset=UTF-8\r\n";
+    $message .= "Content-Transfer-Encoding: 8bit\r\n\r\n";
+    $message .= str_replace("\n.", "\n..", $bodyText) . "\r\n.";
+
+    $sent = smtpSendCommand($socket, $message, [250]);
+    smtpSendCommand($socket, 'QUIT', [221]);
+    fclose($socket);
+
+    return $sent;
+}
+
+/* ============================================================
+   ROUTING
+   ============================================================ */
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$action = $_GET['action'] ?? '';
+
+if ($method !== 'GET') {
+    verifyCsrf();
+}
+
+/* ---------------- AUTH & SESSION ---------------- */
+if ($action === 'me' && $method === 'GET') {
+    $u = currentUser();
+    if ($u) {
+        $u['csrf_token'] = $_SESSION['csrf_token'];
+        respond($u);
+    }
+    respond(['csrf_token' => $_SESSION['csrf_token']]);
 }
 
 if ($action === 'verify_admin_code' && $method === 'POST') {
-    requireCsrf();
     $body = getJsonBody();
-    $code = (string)($body['admin_secret'] ?? '');
-
-    $_SESSION['admin_code_attempts'] = ($_SESSION['admin_code_attempts'] ?? 0) + 1;
-    if ($_SESSION['admin_code_attempts'] > 10) {
-        jsonOut(['error' => 'Too many failed attempts. Try again later.'], 429);
-    }
-
+    $code = trim((string)($body['admin_secret'] ?? ''));
     if ($code !== '' && hash_equals(ADMIN_SECRET, $code)) {
-        $_SESSION['admin_code_attempts'] = 0;
-        jsonOut(['success' => true]);
+        $_SESSION['admin_code_verified'] = true;
+        respond(['success' => true]);
     }
-    jsonOut(['error' => 'Invalid Admin Passcode.'], 403);
+    $_SESSION['admin_code_verified'] = false;
+    respond(['error' => 'Invalid Admin Passcode.'], 403);
 }
 
 if ($action === 'send_otp' && $method === 'POST') {
-    requireCsrf();
-    $body        = getJsonBody();
-    $email       = strtolower(cleanStr($body['email'] ?? '', 180));
-    $purpose     = ($body['purpose'] ?? 'register') === 'forgot_password' ? 'forgot_password' : 'register';
-    $adminSecret = (string)($body['admin_secret'] ?? '');
-    $isAdminReg  = ($adminSecret !== '' && hash_equals(ADMIN_SECRET, $adminSecret));
+    $body    = getJsonBody();
+    $email   = strtolower(trim((string)($body['email'] ?? '')));
+    $purpose = (string)($body['purpose'] ?? 'register');
+    $secret  = trim((string)($body['admin_secret'] ?? ''));
+
+    $lastSent = (int)($_SESSION['otp_last_sent'][$purpose] ?? 0);
+    $elapsed  = time() - $lastSent;
+    if ($lastSent > 0 && $elapsed < 90) {
+        $wait = 90 - $elapsed;
+        respond(['error' => "Please wait {$wait} seconds before requesting another OTP.", 'retry_after' => $wait], 429);
+    }
 
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        jsonOut(['error' => 'Please enter a valid email address.'], 400);
+        respond(['error' => 'Invalid email address.'], 400);
     }
 
+    $isAdminReg = ($secret !== '' && hash_equals(ADMIN_SECRET, $secret)) || !empty($_SESSION['admin_code_verified']);
     if ($purpose === 'register' && !$isAdminReg && !str_ends_with($email, strtolower(CAMPUS_DOMAIN))) {
-        jsonOut(['error' => 'Email must end with ' . CAMPUS_DOMAIN . ' (or verify Admin Passcode).'], 400);
+        respond(['error' => 'Registration requires a ' . CAMPUS_DOMAIN . ' email unless Admin Passcode is verified.'], 400);
     }
 
-    // Rate limit: 1 OTP every 45 seconds per session
-    $lastSent = $_SESSION['otp_last_sent'] ?? 0;
-    if (time() - $lastSent < 45) {
-        jsonOut(['error' => 'Please wait 45 seconds before requesting another OTP.'], 429);
-    }
-
-    $stmt = $pdo->prepare("SELECT id FROM users WHERE email = ?");
-    $stmt->execute([$email]);
-    $exists = (bool)$stmt->fetch();
-
-    if ($purpose === 'register' && $exists) {
-        jsonOut(['error' => 'An account with this email already exists.'], 409);
-    }
-    if ($purpose === 'forgot_password' && !$exists) {
-        // Generic response prevents email enumeration
-        $_SESSION['otp_last_sent'] = time();
-        jsonOut(['success' => true, 'message' => 'If that email is registered, an OTP has been sent.']);
+    if ($purpose === 'forgot_password') {
+        $chk = $pdo->prepare("SELECT id FROM users WHERE email = ?");
+        $chk->execute([$email]);
+        if (!$chk->fetch()) {
+            respond(['error' => 'No account found with that email address.'], 404);
+        }
     }
 
     $otp = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-    $sent = sendOtpEmail($email, $otp, $purpose);
+    $_SESSION['otp_data'] = [
+        'email'   => $email,
+        'purpose' => $purpose,
+        'code'    => $otp,
+        'expires' => time() + 600,
+    ];
 
-    if (!$sent) {
-        jsonOut(['error' => 'Failed to send verification email. Check SMTP configuration in config.php.'], 500);
+    if (!sendOtpMail($email, $otp, $purpose)) {
+        respond(['error' => 'Failed to send OTP email. Check SMTP settings in config.php.'], 500);
     }
 
-    $_SESSION['otp_data'] = [
-        'email'    => $email,
-        'purpose'  => $purpose,
-        'hash'     => password_hash($otp, PASSWORD_DEFAULT),
-        'expires'  => time() + 600, // 10 minutes
-        'attempts' => 0
-    ];
-    $_SESSION['otp_last_sent'] = time();
-
-    jsonOut(['success' => true, 'message' => 'OTP sent to your email.']);
+    $_SESSION['otp_last_sent'][$purpose] = time();
+    respond(['success' => true, 'message' => 'OTP sent.']);
 }
 
 if ($action === 'register' && $method === 'POST') {
-    requireCsrf();
-    $body        = getJsonBody();
-    $name        = cleanStr($body['name'] ?? '', 100);
-    $email       = strtolower(cleanStr($body['email'] ?? '', 180));
-    $password    = (string)($body['password'] ?? '');
-    $otp         = trim((string)($body['otp'] ?? ''));
-    $adminSecret = (string)($body['admin_secret'] ?? '');
-    $isAdminReg  = ($adminSecret !== '' && hash_equals(ADMIN_SECRET, $adminSecret));
+    $body     = getJsonBody();
+    $name     = trim((string)($body['name'] ?? ''));
+    $email    = strtolower(trim((string)($body['email'] ?? '')));
+    $password = (string)($body['password'] ?? '');
+    $otp      = trim((string)($body['otp'] ?? ''));
+    $secret   = trim((string)($body['admin_secret'] ?? ''));
 
-    if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 8) {
-        jsonOut(['error' => 'Name, valid email, and a password of at least 8 characters are required.'], 400);
+    if ($name === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password) < 6) {
+        respond(['error' => 'Name, valid email, and password (min 6 chars) are required.'], 400);
     }
 
+    $isAdminReg = ($secret !== '' && hash_equals(ADMIN_SECRET, $secret)) || !empty($_SESSION['admin_code_verified']);
     if (!$isAdminReg && !str_ends_with($email, strtolower(CAMPUS_DOMAIN))) {
-        jsonOut(['error' => 'Registration requires a ' . CAMPUS_DOMAIN . ' email address.'], 400);
+        respond(['error' => 'Must use a ' . CAMPUS_DOMAIN . ' email address.'], 400);
     }
 
     $otpData = $_SESSION['otp_data'] ?? null;
-    if (!$otpData || $otpData['purpose'] !== 'register' || $otpData['email'] !== $email || time() > $otpData['expires']) {
-        jsonOut(['error' => 'OTP expired or not requested for this email.'], 400);
+    if (!$otpData || $otpData['email'] !== $email || $otpData['purpose'] !== 'register' || time() > $otpData['expires'] || !hash_equals($otpData['code'], $otp)) {
+        respond(['error' => 'Invalid or expired verification OTP.'], 400);
     }
 
-    if ($otpData['attempts'] >= 5) {
-        unset($_SESSION['otp_data']);
-        jsonOut(['error' => 'Too many invalid OTP attempts. Request a new OTP.'], 429);
+    $exists = $pdo->prepare("SELECT id FROM users WHERE email = ?");
+    $exists->execute([$email]);
+    if ($exists->fetch()) {
+        respond(['error' => 'An account with this email already exists.'], 409);
     }
-
-    if (!password_verify($otp, $otpData['hash'])) {
-        $_SESSION['otp_data']['attempts']++;
-        jsonOut(['error' => 'Invalid 6-digit OTP.'], 400);
-    }
-
-    unset($_SESSION['otp_data']);
 
     $role = $isAdminReg ? 'admin' : 'user';
     $hash = password_hash($password, PASSWORD_DEFAULT);
+    $ins  = $pdo->prepare("INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)");
+    $ins->execute([$name, $email, $hash, $role]);
 
-    try {
-        $stmt = $pdo->prepare("INSERT INTO users (name, email, password, role, created_at) VALUES (?, ?, ?, ?, NOW())");
-        $stmt->execute([$name, $email, $hash, $role]);
-        jsonOut(['success' => true]);
-    } catch (PDOException $e) {
-        jsonOut(['error' => 'Email is already registered.'], 409);
-    }
+    unset($_SESSION['otp_data'], $_SESSION['admin_code_verified']);
+    respond(['success' => true]);
 }
 
 if ($action === 'login' && $method === 'POST') {
-    requireCsrf();
     $body     = getJsonBody();
-    $email    = strtolower(cleanStr($body['email'] ?? '', 180));
+    $email    = strtolower(trim((string)($body['email'] ?? '')));
     $password = (string)($body['password'] ?? '');
 
     $stmt = $pdo->prepare("SELECT id, name, email, password, role FROM users WHERE email = ?");
@@ -295,7 +380,7 @@ if ($action === 'login' && $method === 'POST') {
     $user = $stmt->fetch();
 
     if (!$user || !password_verify($password, $user['password'])) {
-        jsonOut(['error' => 'Invalid email or password.'], 401);
+        respond(['error' => 'Invalid email or password.'], 401);
     }
 
     session_regenerate_id(true);
@@ -304,230 +389,424 @@ if ($action === 'login' && $method === 'POST') {
         'id'    => (int)$user['id'],
         'name'  => $user['name'],
         'email' => $user['email'],
-        'role'  => $user['role']
+        'role'  => $user['role'],
     ];
 
-    jsonOut([
+    respond([
         'success'    => true,
         'user'       => $_SESSION['user'],
-        'csrf_token' => $_SESSION['csrf_token']
+        'csrf_token' => $_SESSION['csrf_token'],
     ]);
 }
 
 if ($action === 'reset_password_otp' && $method === 'POST') {
-    requireCsrf();
     $body        = getJsonBody();
-    $email       = strtolower(cleanStr($body['email'] ?? '', 180));
+    $email       = strtolower(trim((string)($body['email'] ?? '')));
     $otp         = trim((string)($body['otp'] ?? ''));
     $newPassword = (string)($body['new_password'] ?? '');
 
-    if (strlen($newPassword) < 8) {
-        jsonOut(['error' => 'New password must be at least 8 characters.'], 400);
+    if (strlen($newPassword) < 6) {
+        respond(['error' => 'New password must be at least 6 characters.'], 400);
     }
 
     $otpData = $_SESSION['otp_data'] ?? null;
-    if (!$otpData || $otpData['purpose'] !== 'forgot_password' || $otpData['email'] !== $email || time() > $otpData['expires']) {
-        jsonOut(['error' => 'OTP expired or not requested for this email.'], 400);
+    if (!$otpData || $otpData['email'] !== $email || $otpData['purpose'] !== 'forgot_password' || time() > $otpData['expires'] || !hash_equals($otpData['code'], $otp)) {
+        respond(['error' => 'Invalid or expired verification OTP.'], 400);
     }
 
-    if ($otpData['attempts'] >= 5) {
-        unset($_SESSION['otp_data']);
-        jsonOut(['error' => 'Too many invalid OTP attempts. Request a new OTP.'], 429);
-    }
-
-    if (!password_verify($otp, $otpData['hash'])) {
-        $_SESSION['otp_data']['attempts']++;
-        jsonOut(['error' => 'Invalid 6-digit OTP.'], 400);
-    }
+    $hash = password_hash($newPassword, PASSWORD_DEFAULT);
+    $upd  = $pdo->prepare("UPDATE users SET password = ? WHERE email = ?");
+    $upd->execute([$hash, $email]);
 
     unset($_SESSION['otp_data']);
-    $hash = password_hash($newPassword, PASSWORD_DEFAULT);
-    $stmt = $pdo->prepare("UPDATE users SET password = ? WHERE email = ?");
-    $stmt->execute([$hash, $email]);
-
-    jsonOut(['success' => true, 'message' => 'Password updated! You may now log in.']);
+    respond(['success' => true, 'message' => 'Password reset successfully! Please log in.']);
 }
 
-if ($action === 'logout') {
+if ($action === 'logout' && $method === 'POST') {
     $_SESSION = [];
-    if (ini_get('session.use_cookies')) {
-        $params = session_get_cookie_params();
-        setcookie(session_name(), '', time() - 42000, $params['path'], $params['domain'], $params['secure'], $params['httponly']);
-    }
     session_destroy();
-    jsonOut(['success' => true]);
+    respond(['success' => true]);
 }
 
-/* ============================================================
-   2. ADMIN USER DIRECTORY ENDPOINTS (SERVER-ENFORCED ADMIN)
-   ============================================================ */
+/* ---------------- ADMIN USER & AUDIT MANAGEMENT ---------------- */
 if ($action === 'users' && $method === 'GET') {
     requireAdmin();
-    $stmt = $pdo->query("SELECT id, name, email, role, created_at FROM users ORDER BY id DESC");
-    jsonOut($stmt->fetchAll());
+    $stmt = $pdo->query("SELECT id, name, email, role, created_at FROM users ORDER BY id ASC");
+    respond($stmt->fetchAll());
 }
 
 if ($action === 'update_user_role' && $method === 'PUT') {
-    requireCsrf();
-    $admin = requireAdmin();
-    $body  = getJsonBody();
-    $uid   = (int)($body['user_id'] ?? 0);
-    $role  = ($body['role'] ?? '') === 'admin' ? 'admin' : 'user';
+    $admin   = requireAdmin();
+    $body    = getJsonBody();
+    $userId  = (int)($body['user_id'] ?? 0);
+    $newRole = (string)($body['role'] ?? '');
 
-    if ($uid <= 0 || $uid === (int)$admin['id']) {
-        jsonOut(['error' => 'Invalid target user or self-demotion blocked.'], 400);
+    if ($userId <= 0 || !in_array($newRole, ['user', 'admin'], true)) {
+        respond(['error' => 'Invalid user or role.'], 400);
+    }
+    if ($userId === (int)$admin['id']) {
+        respond(['error' => 'Cannot modify your own role.'], 400);
     }
 
-    $stmt = $pdo->prepare("UPDATE users SET role = ? WHERE id = ?");
-    $stmt->execute([$role, $uid]);
-    jsonOut(['success' => true]);
+    $upd = $pdo->prepare("UPDATE users SET role = ? WHERE id = ?");
+    $upd->execute([$newRole, $userId]);
+    respond(['success' => true]);
 }
 
-/* ============================================================
-   3. LOST & FOUND ITEMS CRUD (PII MASKED FOR GUESTS + SAFE UPLOADS)
-   ============================================================ */
-if ($action === '' && $method === 'GET') {
-    $isLoggedIn = !empty($_SESSION['user']['id']);
-    $stmt = $pdo->query("SELECT * FROM items ORDER BY id DESC");
-    $rows = $stmt->fetchAll();
-
-    // Strip PII (reporter_email, reporter_phone) from public unauthenticated feed
-    if (!$isLoggedIn) {
-        foreach ($rows as &$r) {
-            $r['reporter_name']  = 'Campus Member';
-            $r['reporter_email'] = '';
-            $r['reporter_phone'] = '';
-        }
-        unset($r);
-    }
-
-    jsonOut($rows);
+if ($action === 'audit_claims' && $method === 'GET') {
+    requireAdmin();
+    $stmt = $pdo->query("
+        SELECT
+            c.id,
+            c.item_id,
+            i.title AS item_title,
+            i.type AS item_type,
+            c.claimant_id,
+            u.name AS claimant_name,
+            u.email AS claimant_email,
+            c.answer,
+            c.status,
+            c.handover_pin,
+            c.ip_address,
+            c.created_at,
+            (SELECT COUNT(*) FROM claims c2 WHERE c2.claimant_id = c.claimant_id AND c2.status = 'rejected') AS rejected_count
+        FROM claims c
+        JOIN items i ON i.id = c.item_id
+        JOIN users u ON u.id = c.claimant_id
+        ORDER BY c.created_at DESC, c.id DESC
+        LIMIT 200
+    ");
+    respond($stmt->fetchAll());
 }
 
-if ($action === '' && $method === 'POST') {
-    requireCsrf();
-    $user = requireLogin();
+/* ---------------- BLIND VERIFICATION & HANDOVER PIN WORKFLOW ---------------- */
+if ($action === 'submit_claim' && $method === 'POST') {
+    $user   = requireLogin();
+    $body   = getJsonBody();
+    $itemId = (int)($body['item_id'] ?? 0);
+    $answer = trim((string)($body['answer'] ?? ''));
 
-    $type     = ($_POST['type'] ?? '') === 'found' ? 'found' : 'lost';
-    $title    = cleanStr($_POST['title'] ?? '', 150);
-    $item     = cleanStr($_POST['item'] ?? '', 80);
-    $color    = cleanStr($_POST['color'] ?? '', 60);
-    $location = cleanStr($_POST['location'] ?? '', 120);
-    $phone    = preg_replace('/[^0-9]/', '', (string)($_POST['reporter_phone'] ?? ''));
-    $desc     = cleanStr($_POST['description'] ?? '', 1000);
-    $date     = date('Y-m-d');
-
-    if ($title === '' || $item === '' || $color === '' || $location === '') {
-        jsonOut(['error' => 'Title, item, color, and location are required.'], 400);
+    if ($itemId <= 0 || $answer === '') {
+        respond(['error' => 'Please enter your verification details to claim this item.'], 400);
     }
 
-    // Bind reporter identity strictly to authenticated session (prevents spoofing)
-    $reporterName  = $user['name'];
-    $reporterEmail = $user['email'];
-    $imageUrl      = null;
+    $stmt = $pdo->prepare("SELECT id, type, status, user_id, reporter_email FROM items WHERE id = ?");
+    $stmt->execute([$itemId]);
+    $item = $stmt->fetch();
 
-    // Strict Server-Side Image Upload Validation
-    if (!empty($_FILES['image']) && $_FILES['image']['error'] === UPLOAD_ERR_OK) {
-        $tmpPath  = $_FILES['image']['tmp_name'];
-        $fileSize = (int)$_FILES['image']['size'];
+    if (!$item) respond(['error' => 'Item not found.'], 404);
+    if ($item['status'] === 'resolved') respond(['error' => 'This item has already been claimed.'], 400);
+    if ($item['type'] !== 'found') respond(['error' => 'Claims can only be submitted on Found reports.'], 400);
 
-        if ($fileSize > 5 * 1024 * 1024) {
-            jsonOut(['error' => 'Image exceeds 5MB limit.'], 400);
-        }
+    $isOwner = ((int)$item['user_id'] === (int)$user['id'])
+        || (strcasecmp((string)$item['reporter_email'], (string)$user['email']) === 0);
+    if ($isOwner) {
+        respond(['error' => 'You cannot submit a claim on your own report.'], 400);
+    }
 
-        $finfo = new finfo(FILEINFO_MIME_TYPE);
-        $mime  = $finfo->file($tmpPath);
-        $allowedMimes = [
-            'image/jpeg' => 'jpg',
-            'image/png'  => 'png',
-            'image/webp' => 'webp',
-            'image/gif'  => 'gif'
-        ];
+    // Prevent duplicate active claim from the same user on the same item
+    $dup = $pdo->prepare("SELECT id, status FROM claims WHERE item_id = ? AND claimant_id = ? AND status IN ('pending', 'approved')");
+    $dup->execute([$itemId, $user['id']]);
+    if ($dup->fetch()) {
+        respond(['error' => 'You already have an active claim on this item.'], 409);
+    }
 
-        if (!isset($allowedMimes[$mime]) || @getimagesize($tmpPath) === false) {
-            jsonOut(['error' => 'Invalid image file. Only JPG, PNG, WEBP, or GIF images are allowed.'], 400);
-        }
+    $ins = $pdo->prepare("
+        INSERT INTO claims (item_id, claimant_id, answer, status, ip_address)
+        VALUES (?, ?, ?, 'pending', ?)
+    ");
+    $ins->execute([$itemId, $user['id'], $answer, getClientIp()]);
 
-        $uploadDir = __DIR__ . '/uploads';
-        if (!is_dir($uploadDir)) {
-            mkdir($uploadDir, 0755, true);
-        }
+    respond(['success' => true, 'message' => 'Claim submitted! The finder will review your answer.']);
+}
 
-        $safeFileName = bin2hex(random_bytes(16)) . '.' . $allowedMimes[$mime];
-        $destPath     = $uploadDir . '/' . $safeFileName;
+if ($action === 'review_claim' && $method === 'PUT') {
+    $user     = requireLogin();
+    $body     = getJsonBody();
+    $claimId  = (int)($body['claim_id'] ?? 0);
+    $decision = (string)($body['decision'] ?? '');
 
-        if (!move_uploaded_file($tmpPath, $destPath)) {
-            jsonOut(['error' => 'Failed to save uploaded image.'], 500);
-        }
-        $imageUrl = 'uploads/' . $safeFileName;
+    if ($claimId <= 0 || !in_array($decision, ['approved', 'rejected'], true)) {
+        respond(['error' => 'Invalid claim review request.'], 400);
     }
 
     $stmt = $pdo->prepare("
-        INSERT INTO items (user_id, type, status, title, item, color, location, date, reporter_name, reporter_email, reporter_phone, description, image_url)
-        VALUES (?, ?, 'active', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        SELECT c.id, c.item_id, c.status, i.user_id, i.reporter_email, i.status AS item_status
+        FROM claims c
+        JOIN items i ON i.id = c.item_id
+        WHERE c.id = ?
     ");
-    $stmt->execute([
-        $user['id'], $type, $title, $item, $color, $location, $date,
-        $reporterName, $reporterEmail, $phone, $desc, $imageUrl
+    $stmt->execute([$claimId]);
+    $row = $stmt->fetch();
+
+    if (!$row) respond(['error' => 'Claim not found.'], 404);
+
+    $isOwner = ((int)$row['user_id'] === (int)$user['id'])
+        || (strcasecmp((string)$row['reporter_email'], (string)$user['email']) === 0);
+    $isAdmin = ($user['role'] === 'admin');
+
+    if (!$isOwner && !$isAdmin) {
+        respond(['error' => 'Only the finder or an admin can review this claim.'], 403);
+    }
+
+    if ($decision === 'approved') {
+        $pin = str_pad((string)random_int(0, 9999), 4, '0', STR_PAD_LEFT);
+        $pdo->beginTransaction();
+        try {
+            // Reject any other pending claims on this item
+            $rejOthers = $pdo->prepare("UPDATE claims SET status = 'rejected' WHERE item_id = ? AND id <> ? AND status = 'pending'");
+            $rejOthers->execute([$row['item_id'], $claimId]);
+
+            $app = $pdo->prepare("UPDATE claims SET status = 'approved', handover_pin = ? WHERE id = ?");
+            $app->execute([$pin, $claimId]);
+
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            respond(['error' => 'Failed to approve claim.'], 500);
+        }
+        respond(['success' => true, 'message' => 'Claim approved! Ask the claimant for their 4-digit Handover PIN during pickup.']);
+    } else {
+        $rej = $pdo->prepare("UPDATE claims SET status = 'rejected', handover_pin = NULL WHERE id = ?");
+        $rej->execute([$claimId]);
+        respond(['success' => true, 'message' => 'Claim rejected.']);
+    }
+}
+
+if ($action === 'verify_handover' && $method === 'PUT') {
+    $user    = requireLogin();
+    $body    = getJsonBody();
+    $claimId = (int)($body['claim_id'] ?? 0);
+    $pin     = trim((string)($body['pin'] ?? ''));
+
+    if ($claimId <= 0 || !preg_match('/^\d{4}$/', $pin)) {
+        respond(['error' => 'Please enter a valid 4-digit Handover PIN.'], 400);
+    }
+
+    $stmt = $pdo->prepare("
+        SELECT c.id, c.item_id, c.status, c.handover_pin, i.user_id, i.reporter_email
+        FROM claims c
+        JOIN items i ON i.id = c.item_id
+        WHERE c.id = ?
+    ");
+    $stmt->execute([$claimId]);
+    $row = $stmt->fetch();
+
+    if (!$row) respond(['error' => 'Approved claim not found.'], 404);
+
+    $isOwner = ((int)$row['user_id'] === (int)$user['id'])
+        || (strcasecmp((string)$row['reporter_email'], (string)$user['email']) === 0);
+    $isAdmin = ($user['role'] === 'admin');
+
+    if (!$isOwner && !$isAdmin) {
+        respond(['error' => 'Only the finder or an admin can verify handover.'], 403);
+    }
+    if ($row['status'] !== 'approved' || !$row['handover_pin']) {
+        respond(['error' => 'This claim is not awaiting handover PIN verification.'], 400);
+    }
+    if (!hash_equals((string)$row['handover_pin'], $pin)) {
+        respond(['error' => 'Incorrect 4-digit Handover PIN. Please verify with the claimant.'], 400);
+    }
+
+    $upd = $pdo->prepare("UPDATE items SET status = 'resolved', resolved_at = COALESCE(resolved_at, NOW()) WHERE id = ?");
+    $upd->execute([$row['item_id']]);
+
+    respond(['success' => true, 'message' => 'Handover verified! Item marked as Claimed.']);
+}
+
+/* ---------------- ITEMS CRUD + 7-DAY IMAGE PURGE ---------------- */
+if ($action === '' && $method === 'GET') {
+    // Automatically purge images of items claimed more than 7 days ago
+    cleanupClaimedImages($pdo);
+
+    $user    = currentUser();
+    $userId  = $user ? (int)$user['id'] : 0;
+    $userEm  = $user ? strtolower((string)$user['email']) : '';
+    $isAdmin = $user && (($user['role'] ?? '') === 'admin');
+
+    $stmt = $pdo->query("SELECT * FROM items ORDER BY created_at DESC, id DESC");
+    $rows = $stmt->fetchAll();
+
+    // Load claims visible to the current logged-in user (as finder, claimant, or admin)
+    $claimsByItem = [];
+    if ($user) {
+        $cStmt = $pdo->query("
+            SELECT
+                c.id,
+                c.item_id,
+                c.claimant_id,
+                u.name AS claimant_name,
+                u.email AS claimant_email,
+                c.answer,
+                c.status,
+                c.handover_pin,
+                c.created_at
+            FROM claims c
+            JOIN users u ON u.id = c.claimant_id
+            ORDER BY c.created_at DESC, c.id DESC
+        ");
+        foreach ($cStmt->fetchAll() as $c) {
+            $claimsByItem[(int)$c['item_id']][] = $c;
+        }
+    }
+
+    foreach ($rows as &$item) {
+        $itemId  = (int)$item['id'];
+        $isOwner = $user && (
+            ((int)$item['user_id'] === $userId)
+            || ($userEm !== '' && strtolower((string)$item['reporter_email']) === $userEm)
+        );
+
+        // Hide contact PII from unauthenticated visitors
+        if (!$user) {
+            $item['reporter_name']  = null;
+            $item['reporter_email'] = null;
+            $item['reporter_phone'] = null;
+        }
+
+        // Never return image_url for resolved/claimed items
+        if ($item['status'] === 'resolved') {
+            $item['image_url'] = null;
+        }
+
+        // Blind Verification Privacy:
+        // Public users see whether a secret question exists (has_secret_question),
+        // but only the finder or an admin sees the secret_question text itself.
+        $hasQuestion = !empty(trim((string)($item['secret_question'] ?? '')));
+        $item['has_secret_question'] = $hasQuestion;
+        if (!$isOwner && !$isAdmin) {
+            unset($item['secret_question']);
+        }
+
+        // Attach scoped claims for this item
+        $item['claims'] = [];
+        if ($user && isset($claimsByItem[$itemId])) {
+            foreach ($claimsByItem[$itemId] as $c) {
+                $isClaimant = ((int)$c['claimant_id'] === $userId);
+                if ($isOwner || $isAdmin) {
+                    // Finder sees claimant details & answer, NOT the handover_pin (claimant gives it in person)
+                    $finderCopy = $c;
+                    if (!$isAdmin) {
+                        unset($finderCopy['handover_pin']);
+                    }
+                    $item['claims'][] = $finderCopy;
+                } elseif ($isClaimant) {
+                    // Claimant sees their own claim status & 4-digit handover PIN once approved
+                    $item['claims'][] = $c;
+                }
+            }
+        }
+    }
+    unset($item);
+
+    respond($rows);
+}
+
+if ($action === '' && $method === 'POST') {
+    $user           = requireLogin();
+    $type           = (string)($_POST['type'] ?? 'lost');
+    $title          = trim((string)($_POST['title'] ?? ''));
+    $itemCat        = trim((string)($_POST['item'] ?? ''));
+    $color          = trim((string)($_POST['color'] ?? ''));
+    $location       = trim((string)($_POST['location'] ?? ''));
+    $date           = trim((string)($_POST['date'] ?? date('Y-m-d')));
+    $reporterName   = trim((string)($user['name'] ?? ($_POST['reporter_name'] ?? '')));
+    $reporterEmail  = trim((string)($user['email'] ?? ($_POST['reporter_email'] ?? '')));
+    $reporterPhone  = preg_replace('/[^0-9]/', '', (string)($_POST['reporter_phone'] ?? ''));
+    $description    = trim((string)($_POST['description'] ?? ''));
+    $secretQuestion = ($type === 'found') ? trim((string)($_POST['secret_question'] ?? '')) : '';
+
+    if (!in_array($type, ['lost', 'found'], true) || $title === '' || $itemCat === '' || $color === '' || $location === '') {
+        respond(['error' => 'Title, item, color, and location are required.'], 400);
+    }
+
+    $imageUrl = null;
+    if (!empty($_FILES['image'])) {
+        $imageUrl = saveUploadedImage($_FILES['image']);
+    }
+
+    $ins = $pdo->prepare("
+        INSERT INTO items
+            (user_id, type, title, item, color, location, date, reporter_name, reporter_email, reporter_phone, description, secret_question, image_url, status)
+        VALUES
+            (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')
+    ");
+    $ins->execute([
+        $user['id'],
+        $type,
+        $title,
+        $itemCat,
+        $color,
+        $location,
+        $date,
+        $reporterName,
+        $reporterEmail,
+        $reporterPhone,
+        $description,
+        $secretQuestion !== '' ? $secretQuestion : null,
+        $imageUrl,
     ]);
 
-    jsonOut(['success' => true, 'id' => (int)$pdo->lastInsertId()]);
+    respond(['success' => true, 'id' => (int)$pdo->lastInsertId()], 201);
 }
 
 if ($action === '' && $method === 'PUT') {
-    requireCsrf();
     $user = requireLogin();
     $body = getJsonBody();
     $id   = (int)($body['id'] ?? 0);
 
-    $stmt = $pdo->prepare("SELECT user_id FROM items WHERE id = ?");
+    if ($id <= 0) respond(['error' => 'Invalid item ID.'], 400);
+
+    $stmt = $pdo->prepare("SELECT id, user_id, reporter_email FROM items WHERE id = ?");
     $stmt->execute([$id]);
-    $row = $stmt->fetch();
-    if (!$row) {
-        jsonOut(['error' => 'Item not found.'], 404);
-    }
+    $item = $stmt->fetch();
 
-    $isOwner = ((int)$row['user_id'] === (int)$user['id']);
-    $isAdmin = (($user['role'] ?? '') === 'admin');
+    if (!$item) respond(['error' => 'Item not found.'], 404);
+
+    $isOwner = ((int)$item['user_id'] === (int)$user['id'])
+        || (strcasecmp((string)$item['reporter_email'], (string)$user['email']) === 0);
+    $isAdmin = ($user['role'] === 'admin');
+
     if (!$isOwner && !$isAdmin) {
-        jsonOut(['error' => 'You do not have permission to update this report.'], 403);
+        respond(['error' => 'You do not have permission to mark this item as claimed.'], 403);
     }
 
-    $upd = $pdo->prepare("UPDATE items SET status = 'resolved' WHERE id = ?");
+    $upd = $pdo->prepare("UPDATE items SET status = 'resolved', resolved_at = COALESCE(resolved_at, NOW()) WHERE id = ?");
     $upd->execute([$id]);
-    jsonOut(['success' => true]);
+
+    respond(['success' => true]);
 }
 
 if ($action === '' && $method === 'DELETE') {
-    requireCsrf();
     $user = requireLogin();
     $body = getJsonBody();
     $id   = (int)($body['id'] ?? 0);
 
-    $stmt = $pdo->prepare("SELECT user_id, image_url FROM items WHERE id = ?");
+    if ($id <= 0) respond(['error' => 'Invalid item ID.'], 400);
+
+    $stmt = $pdo->prepare("SELECT id, user_id, reporter_email, image_url FROM items WHERE id = ?");
     $stmt->execute([$id]);
-    $row = $stmt->fetch();
-    if (!$row) {
-        jsonOut(['error' => 'Item not found.'], 404);
-    }
+    $item = $stmt->fetch();
 
-    $isOwner = ((int)$row['user_id'] === (int)$user['id']);
-    $isAdmin = (($user['role'] ?? '') === 'admin');
+    if (!$item) respond(['error' => 'Item not found.'], 404);
+
+    $isOwner = ((int)$item['user_id'] === (int)$user['id'])
+        || (strcasecmp((string)$item['reporter_email'], (string)$user['email']) === 0);
+    $isAdmin = ($user['role'] === 'admin');
+
     if (!$isOwner && !$isAdmin) {
-        jsonOut(['error' => 'You do not have permission to delete this report.'], 403);
+        respond(['error' => 'You do not have permission to delete this report.'], 403);
     }
 
-    // Remove associated uploaded image safely
-    if (!empty($row['image_url']) && preg_match('#^uploads/[a-f0-9]{32}\.(jpg|png|webp|gif)$#', $row['image_url'])) {
-        $fullPath = __DIR__ . '/' . $row['image_url'];
-        if (is_file($fullPath)) {
-            @unlink($fullPath);
-        }
+    // Permanently delete associated image file from uploads/
+    if (!empty($item['image_url'])) {
+        deleteItemImage($item['image_url']);
     }
 
     $del = $pdo->prepare("DELETE FROM items WHERE id = ?");
     $del->execute([$id]);
-    jsonOut(['success' => true]);
+
+    respond(['success' => true]);
 }
 
-jsonOut(['error' => 'Unsupported endpoint or method.'], 405);
+respond(['error' => 'Endpoint not found.'], 404);
