@@ -186,6 +186,15 @@
             animation: spin 0.55s ease-in-out;
         }
 
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(212, 175, 55, 0.45); }
+            50% { box-shadow: 0 0 14px 3px rgba(212, 175, 55, 0.7); }
+        }
+
+        .badge-pulse {
+            animation: pulseGlow 1.8s ease-in-out infinite;
+        }
+
         @keyframes toastIn {
             from { transform: translateX(110%); opacity: 0; }
             to { transform: translateX(0); opacity: 1; }
@@ -1072,11 +1081,13 @@
         .card-claimed {
             border-color: var(--admin-gold-border);
             box-shadow: 0 4px 16px var(--glow-admin-panel);
+            opacity: 0.9;
         }
 
         .card-claimed:hover {
             border-color: var(--admin-gold-bright);
             box-shadow: 0 18px 34px rgba(0, 0, 0, 0.75), 0 0 26px var(--glow-admin-soft);
+            opacity: 1;
         }
 
         .float-cell {
@@ -1423,7 +1434,12 @@
                 </div>
             </div>
 
-            <div style="width: 34px;"></div>
+            <!-- Mobile Header Notification Bell -->
+            <button id="mobile-notif-bell" onclick="handleNotificationJump()" class="hidden btn-admin-soft" style="padding: 7px 9px; border-radius: 10px; display: inline-flex; align-items: center; gap: 4px; position: relative;" title="Pending Claim & PIN Alerts">
+                <i data-lucide="bell" style="width: 16px; height: 16px;"></i>
+                <span id="mobile-notif-count" style="font-size: 11px; font-weight: 800;">0</span>
+            </button>
+            <div id="mobile-header-spacer" style="width: 34px;"></div>
         </header>
 
         <!-- BACKDROP OVERLAY (MOBILE ONLY) -->
@@ -1468,6 +1484,15 @@
                     </div>
                 </div>
 
+                <!-- IN-APP NOTIFICATION PILL (PENDING REVIEWS & CLAIM UPDATES) -->
+                <button id="sidebar-notif-pill" onclick="handleNotificationJump()" class="hidden btn-admin-soft" style="width: 100%; padding: 9px 12px; border-radius: 12px; font-size: 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left;">
+                    <span style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+                        <i data-lucide="bell-ring" style="width: 15px; height: 15px; flex-shrink: 0;"></i>
+                        <span id="sidebar-notif-label" class="line-clamp-1">Claim Action Needed</span>
+                    </span>
+                    <span id="sidebar-notif-count" class="badge badge-admin badge-pulse" style="padding: 2px 7px; border-radius: 999px; flex-shrink: 0;">0</span>
+                </button>
+
                 <!-- Navigation Menu -->
                 <nav style="display: flex; flex-direction: column; gap: 8px;">
                     <button id="nav-dashboard" onclick="switchTab('dashboard')" class="nav-btn active-user">
@@ -1490,7 +1515,7 @@
                             <i data-lucide="clipboard-list" style="width: 16px; height: 16px;"></i>
                             <span>My Reports</span>
                         </span>
-                        <span id="badge-myclaims" class="badge badge-found hidden" style="padding: 2px 7px; border-radius: 999px;">0</span>
+                        <span id="badge-myclaims" class="badge badge-found badge-pulse hidden" style="padding: 2px 7px; border-radius: 999px;">0</span>
                     </button>
                     <button id="nav-admin" onclick="switchTab('admin')" class="nav-btn nav-admin-item hidden">
                         <i data-lucide="shield" style="width: 16px; height: 16px;"></i>
@@ -1553,6 +1578,23 @@
             <div>
                 <!-- TAB 1: DASHBOARD VIEW -->
                 <section id="tab-dashboard" style="display: flex; flex-direction: column; gap: 22px;">
+                    <!-- CLICKABLE ACTIONABLE CLAIM / HANDOVER PIN ALERT BANNER -->
+                    <div id="claim-alert-banner" class="hidden panel panel-gold-glow float-cell" style="padding: 14px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer;" onclick="handleNotificationJump()">
+                        <div style="display: flex; align-items: center; gap: 12px;">
+                            <div class="badge-found" style="padding: 9px; border-radius: 12px; display: flex;">
+                                <i data-lucide="bell-ring" style="width: 19px; height: 19px;"></i>
+                            </div>
+                            <div>
+                                <h4 id="claim-alert-title" style="margin: 0; font-weight: 700; color: var(--text-white); font-size: 13px;">Claim Update Requires Your Attention</h4>
+                                <p id="claim-alert-desc" class="text-muted" style="margin: 2px 0 0; font-size: 11px;">Click to open the item and verify ownership or view your 4-digit Handover PIN.</p>
+                            </div>
+                        </div>
+                        <button type="button" onclick="event.stopPropagation(); handleNotificationJump();" class="btn-found" style="padding: 7px 13px; border-radius: 10px; font-size: 12px; display: inline-flex; align-items: center; gap: 6px;">
+                            <span id="claim-alert-btn-text">Open Item</span>
+                            <i data-lucide="arrow-right" style="width: 14px; height: 14px;"></i>
+                        </button>
+                    </div>
+
                     <div class="hero-panel">
                         <div class="badge badge-admin" style="gap: 6px; margin-bottom: 12px;">
                             <i data-lucide="shield-check" style="width: 12px; height: 12px;"></i>
@@ -2016,10 +2058,10 @@
                 <div id="field-secret-question" class="hidden" style="background: var(--admin-gold-soft); border: 1px solid var(--admin-gold-border); border-radius: 12px; padding: 10px 12px;">
                     <label class="text-admin" style="display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 700; text-transform: uppercase; margin-bottom: 4px;">
                         <i data-lucide="lock" style="width: 12px; height: 12px;"></i>
-                        <span>Secret Verification Detail (Hidden from Public Feed)</span>
+                        <span>Finder's Verification Question (Shown to Claimants)</span>
                     </label>
                     <input type="text" id="form-secret-question" placeholder="e.g. What sticker is on the back? / Name inside cover?" class="input-field" style="font-size: 12px;">
-                    <p class="text-muted" style="margin: 5px 0 0; font-size: 10px; line-height: 1.4;">Only you see this. Claimants must answer what unique detail is on the item before you approve handover.</p>
+                    <p class="text-muted" style="margin: 5px 0 0; font-size: 10px; line-height: 1.4;">Logged-in claimants will be asked this question when submitting an ownership claim.</p>
                 </div>
 
                 <div>
@@ -2168,6 +2210,7 @@
         let selectedImageFile = null;
         let browseView = localStorage.getItem('reclaimx_browse_view') || 'grid';
         let currentTheme = localStorage.getItem('reclaimx_theme') || 'gold';
+        let primaryAlertItemId = null;
 
         let currentScale = 1;
         let currentRotation = 0;
@@ -2202,6 +2245,21 @@
             if (includeJson) headers['Content-Type'] = 'application/json';
             if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
             return headers;
+        }
+
+        /* ============================================================
+           SORT HELPER: ACTIVE ITEMS FIRST, CLAIMED (RESOLVED) AT BOTTOM
+           ============================================================ */
+        function sortActiveFirst(list) {
+            return [...list].sort((a, b) => {
+                const aResolved = a.status === 'resolved' ? 1 : 0;
+                const bResolved = b.status === 'resolved' ? 1 : 0;
+                if (aResolved !== bResolved) return aResolved - bResolved;
+                const timeA = parseItemTimestamp(a.created_at || a.date)?.getTime() || 0;
+                const timeB = parseItemTimestamp(b.created_at || b.date)?.getTime() || 0;
+                if (timeB !== timeA) return timeB - timeA;
+                return (parseInt(b.id, 10) || 0) - (parseInt(a.id, 10) || 0);
+            });
         }
 
         /* ============================================================
@@ -2417,6 +2475,145 @@
             const byEmail = item.reporter_email && currentUser.email
                 && item.reporter_email.toLowerCase() === currentUser.email.toLowerCase();
             return Boolean(byId || byEmail);
+        }
+
+        /* ============================================================
+           IN-APP NOTIFICATION CENTER & CLICKABLE ALERT BANNER
+           ============================================================ */
+        function computeUserNotifications() {
+            if (!currentUser) {
+                return { pendingReviews: 0, claimUpdates: 0, approvedPinCount: 0, total: 0, targetItemId: null, bannerTitle: '', bannerDesc: '', bannerBtn: 'Open Item' };
+            }
+
+            let pendingReviews = 0;
+            let claimUpdates = 0;
+            let approvedPinCount = 0;
+            let approvedPinItem = null;
+            let pendingReviewItem = null;
+            let pendingClaimItem = null;
+
+            items.forEach(item => {
+                const claims = Array.isArray(item.claims) ? item.claims : [];
+                if (item.status === 'resolved') return;
+
+                if (isItemOwner(item)) {
+                    claims.forEach(c => {
+                        if (c.status === 'pending' || c.status === 'approved') {
+                            pendingReviews++;
+                            if (!pendingReviewItem) pendingReviewItem = item;
+                        }
+                    });
+                } else {
+                    claims.forEach(c => {
+                        if (parseInt(c.claimant_id, 10) === parseInt(currentUser.id, 10)) {
+                            if (c.status === 'approved') {
+                                claimUpdates++;
+                                approvedPinCount++;
+                                if (!approvedPinItem) approvedPinItem = item;
+                            } else if (c.status === 'pending') {
+                                claimUpdates++;
+                                if (!pendingClaimItem) pendingClaimItem = item;
+                            }
+                        }
+                    });
+                }
+            });
+
+            const total = pendingReviews + claimUpdates;
+            let targetItemId = null;
+            let bannerTitle = '';
+            let bannerDesc = '';
+            let bannerBtn = 'Open Item';
+
+            if (approvedPinItem) {
+                targetItemId = parseInt(approvedPinItem.id, 10);
+                bannerTitle = `Your Claim on "${approvedPinItem.title}" is Approved!`;
+                bannerDesc = 'Your 4-digit Handover PIN is ready. Open the item to view your PIN and finder contact details.';
+                bannerBtn = 'View Handover PIN';
+            } else if (pendingReviewItem) {
+                targetItemId = parseInt(pendingReviewItem.id, 10);
+                bannerTitle = `${pendingReviews} Claim Review${pendingReviews > 1 ? 's' : ''} / PIN Handover Pending on "${pendingReviewItem.title}"`;
+                bannerDesc = 'Review the claimant’s verification answer or enter their 4-digit Handover PIN to complete pickup.';
+                bannerBtn = 'Review Claim';
+            } else if (pendingClaimItem) {
+                targetItemId = parseInt(pendingClaimItem.id, 10);
+                bannerTitle = `Ownership Claim Pending on "${pendingClaimItem.title}"`;
+                bannerDesc = 'Waiting for the finder to verify your answer and issue your 4-digit Handover PIN.';
+                bannerBtn = 'View Status';
+            }
+
+            return { pendingReviews, claimUpdates, approvedPinCount, total, targetItemId, bannerTitle, bannerDesc, bannerBtn };
+        }
+
+        function updateNotificationCenterUI() {
+            const pill = document.getElementById('sidebar-notif-pill');
+            const pillLabel = document.getElementById('sidebar-notif-label');
+            const pillCount = document.getElementById('sidebar-notif-count');
+            const mobileBell = document.getElementById('mobile-notif-bell');
+            const mobileCount = document.getElementById('mobile-notif-count');
+            const mobileSpacer = document.getElementById('mobile-header-spacer');
+            const banner = document.getElementById('claim-alert-banner');
+
+            if (!currentUser) {
+                primaryAlertItemId = null;
+                if (pill) pill.classList.add('hidden');
+                if (mobileBell) mobileBell.classList.add('hidden');
+                if (mobileSpacer) mobileSpacer.classList.remove('hidden');
+                if (banner) banner.classList.add('hidden');
+                return;
+            }
+
+            const info = computeUserNotifications();
+            primaryAlertItemId = info.targetItemId;
+
+            if (info.total > 0) {
+                if (pill) {
+                    pill.classList.remove('hidden');
+                    pillCount.innerText = info.total;
+                    if (info.approvedPinCount > 0) {
+                        pillLabel.innerText = 'Handover PIN Ready';
+                    } else if (info.pendingReviews > 0) {
+                        pillLabel.innerText = `${info.pendingReviews} Claim Review${info.pendingReviews > 1 ? 's' : ''}`;
+                    } else {
+                        pillLabel.innerText = `${info.claimUpdates} Active Claim${info.claimUpdates > 1 ? 's' : ''}`;
+                    }
+                }
+                if (mobileBell && mobileCount) {
+                    mobileBell.classList.remove('hidden');
+                    mobileCount.innerText = info.total;
+                    if (mobileSpacer) mobileSpacer.classList.add('hidden');
+                }
+                if (banner && (info.approvedPinCount > 0 || info.pendingReviews > 0)) {
+                    banner.classList.remove('hidden');
+                    banner.style.display = 'flex';
+                    document.getElementById('claim-alert-title').innerText = info.bannerTitle;
+                    document.getElementById('claim-alert-desc').innerText = info.bannerDesc;
+                    document.getElementById('claim-alert-btn-text').innerText = info.bannerBtn;
+                } else if (banner) {
+                    banner.classList.add('hidden');
+                }
+            } else {
+                if (pill) pill.classList.add('hidden');
+                if (mobileBell) mobileBell.classList.add('hidden');
+                if (mobileSpacer) mobileSpacer.classList.remove('hidden');
+                if (banner) banner.classList.add('hidden');
+            }
+        }
+
+        function handleNotificationJump() {
+            if (!currentUser) {
+                openAuthModal('login');
+                return;
+            }
+            if (window.innerWidth < 768) {
+                const sidebar = document.getElementById('sidebar');
+                if (sidebar && sidebar.classList.contains('open')) toggleSidebar();
+            }
+            if (primaryAlertItemId) {
+                viewDetails(primaryAlertItemId);
+            } else {
+                switchTab('myreports');
+            }
         }
 
         /* ============================================================
@@ -3300,11 +3497,11 @@
                 }
 
                 const nextSignature = JSON.stringify(data.map(i => [
-                    i.id, i.status, i.title, i.image_url, i.reporter_email, i.created_at,
+                    i.id, i.status, i.title, i.image_url, i.reporter_email, i.secret_question, i.created_at,
                     (i.claims || []).map(c => [c.id, c.status, c.handover_pin])
                 ]));
                 const changed = nextSignature !== lastItemsSignature;
-                items = data;
+                items = sortActiveFirst(data);
 
                 const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
                 updateSyncStatus(true, `Synced ${now}`);
@@ -3338,6 +3535,8 @@
         }
 
         function renderAllViews() {
+            items = sortActiveFirst(items);
+            updateNotificationCenterUI();
             renderDashboard();
             renderBrowse();
             renderMatcher();
@@ -3398,7 +3597,8 @@
             document.getElementById('stat-found').innerText = activeFound.length;
             document.getElementById('stat-resolved').innerText = resolved.length;
 
-            document.getElementById('dashboard-feed').innerHTML = items.slice(0, 6).map(item => renderItemCard(item)).join('');
+            const ordered = sortActiveFirst(items);
+            document.getElementById('dashboard-feed').innerHTML = ordered.slice(0, 6).map(item => renderItemCard(item)).join('');
         }
 
         /* ============================================================
@@ -3470,7 +3670,12 @@
             const sortBy = document.getElementById('sort-type').value;
             const filtered = getFilteredBrowseItems();
 
+            // Always keep claimed (resolved) items pinned at the bottom of the feed
             filtered.sort((a, b) => {
+                const aResolved = a.status === 'resolved' ? 1 : 0;
+                const bResolved = b.status === 'resolved' ? 1 : 0;
+                if (aResolved !== bResolved) return aResolved - bResolved;
+
                 const timeA = parseItemTimestamp(a.created_at || a.date)?.getTime() || 0;
                 const timeB = parseItemTimestamp(b.created_at || b.date)?.getTime() || 0;
                 if (sortBy === 'oldest') return timeA - timeB;
@@ -3647,7 +3852,6 @@
                 const tierBadge = m.score >= 80 ? 'badge-found' : (m.score >= 60 ? 'badge-admin' : 'badge-neutral');
                 const lostId = parseInt(m.lost.id, 10);
                 const foundId = parseInt(m.found.id, 10);
-                const canResolveDirectly = isAdmin || (currentUser && isItemOwner(m.lost) && isItemOwner(m.found));
                 return `
                 <div class="panel panel-gold-glow float-cell" style="padding: 16px; display: flex; flex-direction: column; gap: 12px;">
                     <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--border-subtle);">
@@ -3655,7 +3859,7 @@
                             <span class="badge ${tierBadge}">${m.score}% ${tierLabel}</span>
                             <span class="text-muted" style="font-size: 10px;">Smart Cross-Match</span>
                         </div>
-                        ${canResolveDirectly
+                        ${isAdmin
                             ? `<button onclick="resolvePair(${lostId}, ${foundId})" class="btn-admin" style="padding: 6px 12px; border-radius: 8px; font-size: 12px;">Admin Resolve Pair</button>`
                             : `<button onclick="viewDetails(${foundId})" class="btn-found-soft" style="padding: 6px 12px; border-radius: 8px; font-size: 12px;">Verify &amp; Claim Found Item</button>`
                         }
@@ -3741,7 +3945,7 @@
                 return;
             }
 
-            const myItems = items.filter(i => isItemOwner(i));
+            const myItems = sortActiveFirst(items.filter(i => isItemOwner(i)));
             const outgoingClaims = [];
             let actionNeededCount = 0;
 
@@ -3902,7 +4106,7 @@
                         </td>
                         <td style="color: var(--text-white); font-weight: 600;">#${parseInt(l.item_id, 10)} ${escapeHTML(l.item_title)}</td>
                         <td class="text-muted" style="max-width: 240px;">${escapeHTML(l.answer)}</td>
-                        <td class="text-muted" style="font-family: monospace;">${escapeHTML(l.ip_address || 'N/A')}</td>
+                        <td class="text-muted" style="font-family: monospace; font-size: 11px;">${escapeHTML(l.ip_address || 'N/A')}</td>
                         <td>${statusBadge}</td>
                     </tr>
                 `;}).join('');
@@ -3912,278 +4116,230 @@
         }
 
         async function updateRole(btnEl, userId, newRole) {
-            if (!confirm(`Are you sure you want to change this user's role to ${newRole}?`)) return;
+            if (!confirm(`Are you sure you want to change this user's role to ${newRole.toUpperCase()}?`)) return;
             await runBuffered('Updating user role...', async () => {
-                try {
-                    const res = await fetch('api.php?action=update_user_role', {
-                        method: 'PUT',
-                        headers: getHeaders(true),
-                        body: JSON.stringify({ user_id: userId, role: newRole })
-                    });
-                    if (res.ok) {
-                        await fetchUsers();
-                        showToast(`User role updated to ${newRole}`, 'success', 2200);
-                    } else {
-                        const err = await res.json().catch(() => ({}));
-                        showToast(err.error || "Failed to update user role.", 'error', 2600);
-                    }
-                } catch (e) {
-                    console.error("Update role error:", e);
+                const res = await fetch('api.php?action=update_user_role', {
+                    method: 'PUT',
+                    headers: getHeaders(true),
+                    body: JSON.stringify({ user_id: userId, role: newRole })
+                });
+                if (res.ok) {
+                    showToast(`User role updated to ${newRole}`, 'success', 2400);
+                    await fetchUsers();
+                } else {
+                    const data = await res.json();
+                    showToast(data.error || 'Failed to update role', 'error', 2800);
                 }
             }, btnEl, 'Updating...');
         }
 
         /* ============================================================
-           CLAIMS & HANDOVER PIN ACTIONS
+           ITEM CARD & LIST ROW RENDERERS (WITH CLAIM / PIN WORKFLOW)
            ============================================================ */
-        async function submitItemClaim(e, itemId) {
-            e.preventDefault();
-            if (!requireAuth('claim this item')) return;
-            const input = document.getElementById(`claim-answer-${itemId}`);
-            const answer = input ? input.value.trim() : '';
-            if (!answer) {
-                showToast('Please enter your verification details first.', 'warning', 2500);
-                return;
-            }
-            await runBuffered('Submitting verification claim...', async () => {
-                try {
-                    const res = await fetch('api.php?action=submit_claim', {
-                        method: 'POST',
-                        headers: getHeaders(true),
-                        body: JSON.stringify({ item_id: itemId, answer })
-                    });
-                    const data = await res.json();
-                    if (res.ok && data.success) {
-                        showToast(data.message || 'Claim submitted!', 'success', 3200);
-                        await fetchItems(true);
-                    } else {
-                        showToast(data.error || 'Failed to submit claim.', 'error', 3000);
-                    }
-                } catch (err) {
-                    showToast('Connection error while submitting claim.', 'error', 2800);
-                }
-            }, e, 'Submitting...');
-        }
-
-        async function reviewClaim(btnEl, claimId, decision) {
-            if (!requireAuth('review claims')) return;
-            await runBuffered(
-                decision === 'approved' ? 'Approving claim & generating PIN...' : 'Rejecting claim...',
-                async () => {
-                    try {
-                        const res = await fetch('api.php?action=review_claim', {
-                            method: 'PUT',
-                            headers: getHeaders(true),
-                            body: JSON.stringify({ claim_id: claimId, decision })
-                        });
-                        const data = await res.json();
-                        if (res.ok && data.success) {
-                            showToast(data.message || `Claim ${decision}`, 'success', 3200);
-                            await fetchItems(true);
-                        } else {
-                            showToast(data.error || 'Failed to review claim.', 'error', 2800);
-                        }
-                    } catch (err) {
-                        showToast('Connection error while reviewing claim.', 'error', 2800);
-                    }
-                },
-                btnEl,
-                decision === 'approved' ? 'Approving...' : 'Rejecting...'
-            );
-        }
-
-        async function verifyHandoverPin(e, claimId) {
-            e.preventDefault();
-            if (!requireAuth('verify handover PIN')) return;
-            const input = document.getElementById(`handover-pin-input-${claimId}`);
-            const pin = input ? input.value.trim() : '';
-            if (!/^\d{4}$/.test(pin)) {
-                showToast('Enter the 4-digit PIN shown by the claimant.', 'warning', 2600);
-                return;
-            }
-            await runBuffered('Verifying 4-digit Handover PIN...', async () => {
-                try {
-                    const res = await fetch('api.php?action=verify_handover', {
-                        method: 'PUT',
-                        headers: getHeaders(true),
-                        body: JSON.stringify({ claim_id: claimId, pin })
-                    });
-                    const data = await res.json();
-                    if (res.ok && data.success) {
-                        showToast(data.message || 'Handover confirmed & item claimed!', 'success', 3200);
-                        await fetchItems(true);
-                    } else {
-                        showToast(data.error || 'Incorrect Handover PIN.', 'error', 3000);
-                    }
-                } catch (err) {
-                    showToast('Connection error while verifying PIN.', 'error', 2800);
-                }
-            }, e, 'Verifying...');
-        }
-
-        function renderFinderClaimsPanel(item) {
-            const claims = Array.isArray(item.claims) ? item.claims : [];
-            if (!claims.length || item.status === 'resolved') return '';
-
-            return `
-                <div style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--admin-gold-border); display: flex; flex-direction: column; gap: 8px;">
-                    <div class="text-admin" style="font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em;">
-                        Verification Claims (${claims.length})
-                    </div>
-                    ${item.secret_question ? `
-                        <div style="font-size: 11px; color: var(--text-muted); background: var(--bg-black); padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border-subtle);">
-                            <strong class="text-admin">Your Question:</strong> ${escapeHTML(item.secret_question)}
-                        </div>
-                    ` : ''}
-                    ${claims.map(c => {
-                        const cid = parseInt(c.id, 10);
-                        if (c.status === 'rejected') {
-                            return `<div class="text-muted" style="font-size: 11px; opacity: 0.65;">Rejected claim from ${escapeHTML(c.claimant_email)}</div>`;
-                        }
-                        if (c.status === 'approved') {
-                            return `
-                                <div style="background: var(--bg-black); border: 1px solid var(--found-green-border); border-radius: 10px; padding: 9px 10px; font-size: 11px;">
-                                    <div style="font-weight: 700; color: var(--found-green-bright);">Approved: ${escapeHTML(c.claimant_name)} (${escapeHTML(c.claimant_email)})</div>
-                                    <div class="text-muted" style="margin-top: 3px;">Answer: "${escapeHTML(c.answer)}"</div>
-                                    <form onsubmit="verifyHandoverPin(event, ${cid})" style="display: flex; gap: 6px; margin-top: 8px;">
-                                        <input type="text" id="handover-pin-input-${cid}" maxlength="4" inputmode="numeric" pattern="[0-9]{4}" required placeholder="4-digit PIN" class="input-field" style="padding: 5px 8px; font-size: 12px; font-family: monospace; letter-spacing: 0.2em; max-width: 120px;">
-                                        <button type="submit" class="btn-found" style="padding: 5px 10px; border-radius: 8px; font-size: 11px; white-space: nowrap;">Confirm Handover</button>
-                                    </form>
-                                </div>
-                            `;
-                        }
-                        return `
-                            <div style="background: var(--bg-black); border: 1px solid var(--admin-gold-border); border-radius: 10px; padding: 9px 10px; font-size: 11px;">
-                                <div style="font-weight: 700; color: var(--text-white);">${escapeHTML(c.claimant_name)} <span class="text-brand">(${escapeHTML(c.claimant_email)})</span></div>
-                                <div style="color: var(--text-white); margin-top: 4px; background: var(--bg-surface); padding: 6px 8px; border-radius: 6px;">"${escapeHTML(c.answer)}"</div>
-                                <div style="display: flex; gap: 6px; margin-top: 8px;">
-                                    <button type="button" onclick="reviewClaim(this, ${cid}, 'approved')" class="btn-found" style="padding: 4px 10px; border-radius: 7px; font-size: 11px;">Approve &amp; Issue PIN</button>
-                                    <button type="button" onclick="reviewClaim(this, ${cid}, 'rejected')" class="btn-lost-soft" style="padding: 4px 10px; border-radius: 7px; font-size: 11px;">Reject</button>
-                                </div>
-                            </div>
-                        `;
-                    }).join('')}
-                </div>
-            `;
-        }
-
-        /* ============================================================
-           CARD & COMPACT LIST ROW RENDERERS
-           - Claimed (resolved) items show ONLY database text fields:
-             NO image and NO icon in place of the image.
-           ============================================================ */
-        function renderItemCard(item, showOwnerClaims = false) {
-            const itemId = parseInt(item.id, 10);
+        function renderItemCard(item, showClaimPanel = false) {
             const isLost = item.type === 'lost';
             const isResolved = item.status === 'resolved';
-            const itemType = item.item || item.category || 'N/A';
-            const timestamp = item.created_at || item.date;
-            const safeImg = isResolved ? '' : sanitizeImageUrl(item.image_url);
             const isAdmin = currentUser && currentUser.role === 'admin';
-            const isOwner = currentUser && isItemOwner(item);
-            const canModify = currentUser && (isOwner || isAdmin);
-            const pendingCount = (isOwner || isAdmin)
-                ? (item.claims || []).filter(c => c.status === 'pending' || (c.status === 'approved' && !isResolved)).length
-                : 0;
+            const isOwner = isItemOwner(item);
+            const itemId = parseInt(item.id, 10);
+            const safeImg = !isResolved ? sanitizeImageUrl(item.image_url) : '';
 
-            const cardClass = isResolved ? 'card-claimed' : (isLost ? 'card-lost' : 'card-found');
-            const badgeClass = isResolved ? 'badge-admin' : (isLost ? 'badge-lost' : 'badge-found');
+            const claims = Array.isArray(item.claims) ? item.claims : [];
+            const pendingClaims = claims.filter(c => c.status === 'pending');
+            const approvedClaim = claims.find(c => c.status === 'approved');
+            const myClaim = currentUser
+                ? claims.find(c => parseInt(c.claimant_id, 10) === parseInt(currentUser.id, 10))
+                : null;
+
+            // Hide manual green checkmark on Found items for non-admin finders (must go through Claim + PIN)
+            const canManualResolve = !isResolved && (isAdmin || (isOwner && isLost));
+            const canDelete = isAdmin || isOwner;
+            const cardToneClass = isResolved ? 'card-claimed' : (isLost ? 'card-lost' : 'card-found');
+
+            let claimActionHtml = '';
+            if (!isResolved && item.type === 'found') {
+                if (isOwner || isAdmin) {
+                    const totalReviews = pendingClaims.length + (approvedClaim ? 1 : 0);
+                    if (approvedClaim) {
+                        claimActionHtml = `<button onclick="viewDetails(${itemId})" class="btn-admin-soft" style="padding: 5px 9px; border-radius: 8px; font-size: 11px;">Verify PIN</button>`;
+                    } else if (totalReviews > 0) {
+                        claimActionHtml = `<button onclick="viewDetails(${itemId})" class="btn-found-soft" style="padding: 5px 9px; border-radius: 8px; font-size: 11px;">Review Claims (${totalReviews})</button>`;
+                    } else if (!isAdmin) {
+                        claimActionHtml = `<button onclick="viewDetails(${itemId})" class="btn-user-outline" style="padding: 5px 9px; border-radius: 8px; font-size: 11px;">Claims (0)</button>`;
+                    }
+                } else if (myClaim) {
+                    if (myClaim.status === 'approved') {
+                        claimActionHtml = `<button onclick="viewDetails(${itemId})" class="btn-admin" style="padding: 5px 9px; border-radius: 8px; font-size: 11px;">PIN: ${escapeHTML(myClaim.handover_pin || 'View')}</button>`;
+                    } else if (myClaim.status === 'pending') {
+                        claimActionHtml = `<button onclick="viewDetails(${itemId})" class="btn-user-outline" style="padding: 5px 9px; border-radius: 8px; font-size: 11px;">Claim Pending</button>`;
+                    } else {
+                        claimActionHtml = `<button onclick="viewDetails(${itemId})" class="btn-found-soft" style="padding: 5px 9px; border-radius: 8px; font-size: 11px;">Claim Item</button>`;
+                    }
+                } else {
+                    claimActionHtml = `<button onclick="viewDetails(${itemId})" class="btn-found-soft" style="padding: 5px 9px; border-radius: 8px; font-size: 11px;">Claim Item</button>`;
+                }
+            }
+
+            let incomingClaimsBlock = '';
+            if (showClaimPanel && !isResolved && item.type === 'found' && (isOwner || isAdmin)) {
+                if (approvedClaim) {
+                    incomingClaimsBlock = `
+                        <div style="margin-top: 10px; background: var(--bg-black); border: 1px solid var(--admin-gold-border); border-radius: 10px; padding: 10px;">
+                            <div class="text-admin" style="font-size: 10px; font-weight: 700; text-transform: uppercase;">Approved Claimant: ${escapeHTML(approvedClaim.claimant_name)}</div>
+                            <div class="text-muted" style="font-size: 11px; margin-top: 2px;">Enter the claimant's 4-digit PIN to complete handover:</div>
+                            <div style="display: flex; gap: 6px; margin-top: 8px;">
+                                <input type="text" id="pin-input-${parseInt(approvedClaim.id, 10)}" name="handover_pin_card_${parseInt(approvedClaim.id, 10)}" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" placeholder="4-digit PIN" class="input-field" style="padding: 6px 10px; font-family: monospace; letter-spacing: 0.2em; font-size: 13px;">
+                                <button onclick="verifyHandoverPin(this, ${parseInt(approvedClaim.id, 10)})" class="btn-found" style="padding: 6px 12px; border-radius: 8px; font-size: 11px; white-space: nowrap;">Confirm PIN</button>
+                            </div>
+                        </div>
+                    `;
+                } else if (pendingClaims.length > 0) {
+                    incomingClaimsBlock = `
+                        <div style="margin-top: 10px; display: flex; flex-direction: column; gap: 8px;">
+                            <div class="text-admin" style="font-size: 10px; font-weight: 700; text-transform: uppercase;">Incoming Claims (${pendingClaims.length})</div>
+                            ${pendingClaims.map(c => `
+                                <div style="background: var(--bg-black); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 9px 10px; font-size: 11px;">
+                                    <div style="font-weight: 700; color: var(--text-white);">${escapeHTML(c.claimant_name)} <span class="text-muted" style="font-weight: 400;">(${escapeHTML(c.claimant_email)})</span></div>
+                                    <div style="color: var(--admin-gold-bright); margin-top: 4px;">Answer: "${escapeHTML(c.answer)}"</div>
+                                    <div style="display: flex; gap: 6px; margin-top: 8px;">
+                                        <button onclick="reviewClaim(this, ${parseInt(c.id, 10)}, 'approved')" class="btn-found" style="padding: 4px 10px; border-radius: 7px; font-size: 11px;">Approve &amp; Issue PIN</button>
+                                        <button onclick="reviewClaim(this, ${parseInt(c.id, 10)}, 'rejected')" class="btn-lost-soft" style="padding: 4px 10px; border-radius: 7px; font-size: 11px;">Reject</button>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    `;
+                }
+            }
 
             return `
-                <article class="item-card ${cardClass}">
+                <article class="item-card ${cardToneClass}">
                     <div>
                         ${safeImg ? `
-                            <div class="item-thumb" data-img="${escapeHTML(safeImg)}">
-                                <img src="${escapeHTML(safeImg)}" alt="${escapeHTML(item.title)}" loading="lazy" decoding="async">
+                            <div data-img="${escapeHTML(safeImg)}" class="item-thumb">
+                                <img src="${escapeHTML(safeImg)}" alt="${escapeHTML(item.title)}" loading="lazy" onerror="this.parentElement.style.display='none'">
                                 <div class="item-thumb-overlay">
-                                    <i data-lucide="zoom-in" class="text-admin" style="width: 16px; height: 16px;"></i>
-                                    <span>View Full</span>
+                                    <i data-lucide="zoom-in" style="width: 15px; height: 15px;"></i>
+                                    <span>Click to view full photo</span>
                                 </div>
                             </div>
                         ` : ''}
-                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-                            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                                <span class="badge ${badgeClass}">${isResolved ? 'Claimed' : escapeHTML(item.type).toUpperCase()}</span>
-                                ${pendingCount > 0 ? `<span class="badge badge-admin">${pendingCount} Claim${pendingCount > 1 ? 's' : ''}</span>` : ''}
-                            </div>
-                            <span class="text-muted" style="font-size: 11px; font-weight: 500;" title="${escapeHTML(item.date)}">${escapeHTML(timeAgo(timestamp))}</span>
-                        </div>
-                        <h4 class="line-clamp-1" style="margin: 8px 0 0; font-weight: 700; color: var(--text-white); font-size: 14px;">${escapeHTML(item.title)}</h4>
-                        <p class="text-muted line-clamp-2" style="margin: 4px 0 0; font-size: 12px; line-height: 1.45;">${escapeHTML(item.description || 'No additional details provided.')}</p>
 
-                        <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px;">
-                            <span class="tag-chip">${escapeHTML(itemType)}</span>
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                            <span class="badge ${isResolved ? 'badge-admin' : (isLost ? 'badge-lost' : 'badge-found')}">
+                                ${isResolved ? 'CLAIMED' : (isLost ? 'LOST' : 'FOUND')}
+                            </span>
+                            <span class="text-muted" style="font-size: 11px;">${escapeHTML(timeAgo(item.created_at || item.date))}</span>
+                        </div>
+
+                        <h4 style="margin: 10px 0 0; font-weight: 700; color: var(--text-white); font-size: 14px;" class="line-clamp-1">${escapeHTML(item.title)}</h4>
+                        <p class="text-muted line-clamp-2" style="margin: 6px 0 0; font-size: 12px; min-height: 32px; line-height: 1.4;">${escapeHTML(item.description || 'No additional description provided.')}</p>
+
+                        <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px;">
+                            <span class="tag-chip">${escapeHTML(item.item || item.category)}</span>
                             <span class="tag-chip">${escapeHTML(item.color)}</span>
                             <span class="tag-chip">${escapeHTML(item.location)}</span>
+                            ${!isResolved && item.type === 'found' && item.has_secret_question ? `<span class="tag-chip" style="border-color: var(--admin-gold-border); color: var(--admin-gold-bright);">&#128274; Blind Q&amp;A</span>` : ''}
                         </div>
-
-                        ${showOwnerClaims && (isOwner || isAdmin) ? renderFinderClaimsPanel(item) : ''}
+                        ${incomingClaimsBlock}
                     </div>
 
-                    <div style="padding-top: 12px; border-top: 1px solid var(--table-row-border); display: flex; align-items: center; justify-content: space-between; font-size: 12px;">
-                        <button onclick="viewDetails(${itemId})" class="btn-user-outline" style="padding: 5px 10px; border-radius: 8px; font-size: 12px; display: inline-flex; align-items: center; gap: 5px;">
-                            <i data-lucide="eye" style="width: 14px; height: 14px;"></i>
-                            <span>${(!isResolved && !isLost && !isOwner) ? 'Details / Claim' : 'Details'}</span>
-                        </button>
-                        ${canModify ? `
-                            <div style="display: flex; align-items: center; gap: 6px;">
-                                ${!isResolved ? `
-                                    <button onclick="markResolved(${itemId})" class="btn-found-soft" style="padding: 6px; border-radius: 8px; display: flex;" title="Mark Claimed">
-                                        <i data-lucide="check" style="width: 14px; height: 14px;"></i>
-                                    </button>
-                                ` : ''}
-                                <button onclick="deleteRecord(${itemId})" class="btn-lost-soft" style="padding: 6px; border-radius: 8px; display: flex;" title="Delete">
+                    <div style="padding-top: 10px; border-top: 1px solid var(--table-row-border); display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                        <button onclick="viewDetails(${itemId})" class="btn-user-outline" style="padding: 5px 10px; border-radius: 8px; font-size: 12px;">Details</button>
+                        <div style="display: flex; align-items: center; gap: 6px;">
+                            ${claimActionHtml}
+                            ${canManualResolve ? `
+                                <button onclick="markResolved(this, ${itemId})" class="btn-found-soft" style="padding: 6px; border-radius: 8px; display: flex;" title="Mark as Claimed">
+                                    <i data-lucide="check-circle" style="width: 14px; height: 14px;"></i>
+                                </button>
+                            ` : ''}
+                            ${canDelete ? `
+                                <button onclick="deleteItem(this, ${itemId})" class="btn-lost-soft" style="padding: 6px; border-radius: 8px; display: flex;" title="Delete Report">
                                     <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
                                 </button>
-                            </div>
-                        ` : ''}
+                            ` : ''}
+                        </div>
                     </div>
                 </article>
             `;
         }
 
         function renderItemRow(item) {
-            const itemId = parseInt(item.id, 10);
             const isLost = item.type === 'lost';
             const isResolved = item.status === 'resolved';
-            const itemType = item.item || item.category || 'N/A';
-            const timestamp = item.created_at || item.date;
-            const safeImg = isResolved ? '' : sanitizeImageUrl(item.image_url);
             const isAdmin = currentUser && currentUser.role === 'admin';
-            const canModify = currentUser && (isItemOwner(item) || isAdmin);
+            const isOwner = isItemOwner(item);
+            const itemId = parseInt(item.id, 10);
+            const safeImg = !isResolved ? sanitizeImageUrl(item.image_url) : '';
 
-            const cardClass = isResolved ? 'card-claimed' : (isLost ? 'card-lost' : 'card-found');
-            const badgeClass = isResolved ? 'badge-admin' : (isLost ? 'badge-lost' : 'badge-found');
+            const claims = Array.isArray(item.claims) ? item.claims : [];
+            const pendingClaims = claims.filter(c => c.status === 'pending');
+            const approvedClaim = claims.find(c => c.status === 'approved');
+            const myClaim = currentUser
+                ? claims.find(c => parseInt(c.claimant_id, 10) === parseInt(currentUser.id, 10))
+                : null;
+
+            const canManualResolve = !isResolved && (isAdmin || (isOwner && isLost));
+            const canDelete = isAdmin || isOwner;
+            const cardToneClass = isResolved ? 'card-claimed' : (isLost ? 'card-lost' : 'card-found');
+
+            let claimActionHtml = '';
+            if (!isResolved && item.type === 'found') {
+                if (isOwner || isAdmin) {
+                    const totalReviews = pendingClaims.length + (approvedClaim ? 1 : 0);
+                    if (approvedClaim) {
+                        claimActionHtml = `<button onclick="viewDetails(${itemId})" class="btn-admin-soft" style="padding: 5px 9px; border-radius: 8px; font-size: 11px;">Verify PIN</button>`;
+                    } else if (totalReviews > 0) {
+                        claimActionHtml = `<button onclick="viewDetails(${itemId})" class="btn-found-soft" style="padding: 5px 9px; border-radius: 8px; font-size: 11px;">Review Claims (${totalReviews})</button>`;
+                    } else if (!isAdmin) {
+                        claimActionHtml = `<button onclick="viewDetails(${itemId})" class="btn-user-outline" style="padding: 5px 9px; border-radius: 8px; font-size: 11px;">Claims (0)</button>`;
+                    }
+                } else if (myClaim) {
+                    if (myClaim.status === 'approved') {
+                        claimActionHtml = `<button onclick="viewDetails(${itemId})" class="btn-admin" style="padding: 5px 9px; border-radius: 8px; font-size: 11px;">PIN: ${escapeHTML(myClaim.handover_pin || 'View')}</button>`;
+                    } else if (myClaim.status === 'pending') {
+                        claimActionHtml = `<button onclick="viewDetails(${itemId})" class="btn-user-outline" style="padding: 5px 9px; border-radius: 8px; font-size: 11px;">Claim Pending</button>`;
+                    } else {
+                        claimActionHtml = `<button onclick="viewDetails(${itemId})" class="btn-found-soft" style="padding: 5px 9px; border-radius: 8px; font-size: 11px;">Claim Item</button>`;
+                    }
+                } else {
+                    claimActionHtml = `<button onclick="viewDetails(${itemId})" class="btn-found-soft" style="padding: 5px 9px; border-radius: 8px; font-size: 11px;">Claim Item</button>`;
+                }
+            }
 
             return `
-                <article class="item-row ${cardClass}" style="cursor: pointer;" onclick="viewDetails(${itemId})">
+                <article class="item-row ${cardToneClass}">
                     <div style="display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1;">
-                        ${!isResolved ? (
-                            safeImg
-                                ? `<img src="${escapeHTML(safeImg)}" alt="" loading="lazy" style="width: 46px; height: 46px; border-radius: 10px; object-fit: cover; border: 1px solid var(--border-subtle); flex-shrink: 0;">`
-                                : `<div style="width: 46px; height: 46px; border-radius: 10px; background: var(--bg-black); border: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-                                    <i data-lucide="${isLost ? 'alert-triangle' : 'package'}" class="${isLost ? 'text-lost' : 'text-found'}" style="width: 18px; height: 18px;"></i>
-                                   </div>`
-                        ) : ''}
-                        <div style="min-width: 0; flex: 1;">
-                            <div style="display: flex; align-items: center; gap: 8px;">
-                                <span class="badge ${badgeClass}">${isResolved ? 'Claimed' : escapeHTML(item.type).toUpperCase()}</span>
-                                <h4 class="line-clamp-1" style="margin: 0; font-weight: 700; color: var(--text-white); font-size: 13px;">${escapeHTML(item.title)}</h4>
+                        ${safeImg ? `
+                            <div data-img="${escapeHTML(safeImg)}" class="item-thumb" style="width: 52px; height: 52px; margin: 0; flex-shrink: 0; border-radius: 10px;">
+                                <img src="${escapeHTML(safeImg)}" alt="${escapeHTML(item.title)}" loading="lazy" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.parentElement.style.display='none'">
                             </div>
-                            <div class="text-muted line-clamp-1" style="font-size: 11px; margin-top: 4px;">
-                                ${escapeHTML(itemType)} &bull; ${escapeHTML(item.color)} &bull; ${escapeHTML(item.location)} &bull; ${escapeHTML(timeAgo(timestamp))}
+                        ` : ''}
+                        <div style="min-width: 0; flex: 1;">
+                            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                                <span class="badge ${isResolved ? 'badge-admin' : (isLost ? 'badge-lost' : 'badge-found')}">
+                                    ${isResolved ? 'CLAIMED' : (isLost ? 'LOST' : 'FOUND')}
+                                </span>
+                                <h4 style="margin: 0; font-weight: 700; color: var(--text-white); font-size: 13px;" class="line-clamp-1">${escapeHTML(item.title)}</h4>
+                            </div>
+                            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px;">
+                                <span class="tag-chip">${escapeHTML(item.item || item.category)}</span>
+                                <span class="tag-chip">${escapeHTML(item.color)}</span>
+                                <span class="tag-chip">${escapeHTML(item.location)}</span>
+                                <span class="text-muted" style="font-size: 11px;">&bull; ${escapeHTML(timeAgo(item.created_at || item.date))}</span>
                             </div>
                         </div>
                     </div>
-                    <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;" onclick="event.stopPropagation()">
+                    <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
                         <button onclick="viewDetails(${itemId})" class="btn-user-outline" style="padding: 6px 10px; border-radius: 8px; font-size: 11px;">Details</button>
-                        ${canModify ? `
-                            ${!isResolved ? `
-                                <button onclick="markResolved(${itemId})" class="btn-found-soft" style="padding: 6px; border-radius: 8px; display: flex;" title="Mark Claimed">
-                                    <i data-lucide="check" style="width: 14px; height: 14px;"></i>
-                                </button>
-                            ` : ''}
-                            <button onclick="deleteRecord(${itemId})" class="btn-lost-soft" style="padding: 6px; border-radius: 8px; display: flex;" title="Delete">
+                        ${claimActionHtml}
+                        ${canManualResolve ? `
+                            <button onclick="markResolved(this, ${itemId})" class="btn-found-soft" style="padding: 6px; border-radius: 8px; display: flex;" title="Mark as Claimed">
+                                <i data-lucide="check-circle" style="width: 14px; height: 14px;"></i>
+                            </button>
+                        ` : ''}
+                        ${canDelete ? `
+                            <button onclick="deleteItem(this, ${itemId})" class="btn-lost-soft" style="padding: 6px; border-radius: 8px; display: flex;" title="Delete Report">
                                 <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
                             </button>
                         ` : ''}
@@ -4193,50 +4349,120 @@
         }
 
         /* ============================================================
-           REPORT MODAL & SUBMIT
+           CLAIM SUBMISSION, REVIEW & 4-DIGIT HANDOVER PIN ACTIONS
+           ============================================================ */
+        async function submitClaim(e, itemId) {
+            e.preventDefault();
+            if (!requireAuth('claim this item')) return;
+            const input = document.getElementById('claim-answer-input');
+            const answer = input ? input.value.trim() : '';
+            if (!answer) {
+                showToast('Please enter your verification details.', 'warning', 2500);
+                return;
+            }
+
+            await runBuffered('Submitting ownership claim...', async () => {
+                const res = await fetch('api.php?action=submit_claim', {
+                    method: 'POST',
+                    headers: getHeaders(true),
+                    body: JSON.stringify({ item_id: itemId, answer })
+                });
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    showToast(data.message || 'Claim submitted!', 'success', 3200);
+                    await fetchItems(true);
+                    viewDetails(itemId);
+                } else {
+                    showToast(data.error || 'Failed to submit claim.', 'error', 3000);
+                }
+            }, e, 'Submitting...');
+        }
+
+        async function reviewClaim(btnEl, claimId, decision) {
+            const label = decision === 'approved' ? 'Approving claim & generating Handover PIN...' : 'Rejecting claim...';
+            await runBuffered(label, async () => {
+                const res = await fetch('api.php?action=review_claim', {
+                    method: 'PUT',
+                    headers: getHeaders(true),
+                    body: JSON.stringify({ claim_id: claimId, decision })
+                });
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    showToast(data.message || `Claim ${decision}.`, 'success', 3200);
+                    await fetchItems(true);
+                    if (currentDetailItemId !== null && !document.getElementById('details-modal').classList.contains('hidden')) {
+                        viewDetails(currentDetailItemId);
+                    }
+                } else {
+                    showToast(data.error || 'Failed to review claim.', 'error', 3000);
+                }
+            }, btnEl, decision === 'approved' ? 'Approving...' : 'Rejecting...');
+        }
+
+        async function verifyHandoverPin(btnEl, claimId) {
+            const localInput = btnEl?.parentElement?.querySelector('input');
+            const modalInput = document.getElementById(`modal-pin-input-${claimId}`);
+            const cardInput  = document.getElementById(`pin-input-${claimId}`);
+            const pin = (
+                localInput?.value ||
+                modalInput?.value ||
+                cardInput?.value ||
+                ''
+            ).trim();
+
+            if (!/^\d{4}$/.test(pin)) {
+                showToast('Please enter the 4-digit Handover PIN.', 'warning', 2600);
+                return;
+            }
+
+            await runBuffered('Verifying 4-digit Handover PIN...', async () => {
+                const res = await fetch('api.php?action=verify_handover', {
+                    method: 'PUT',
+                    headers: getHeaders(true),
+                    body: JSON.stringify({ claim_id: claimId, pin })
+                });
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    showToast(data.message || 'Handover verified! Item marked as Claimed.', 'success', 3200);
+                    await fetchItems(true);
+                    if (currentDetailItemId !== null && !document.getElementById('details-modal').classList.contains('hidden')) {
+                        viewDetails(currentDetailItemId);
+                    }
+                } else {
+                    showToast(data.error || 'Incorrect Handover PIN.', 'error', 3000);
+                }
+            }, btnEl, 'Verifying...');
+        }
+
+        /* ============================================================
+           MODAL OPERATIONS & BLIND VERIFICATION DETAILS MODAL
            ============================================================ */
         function resetReportFormFields() {
             const form = document.getElementById('report-form');
             if (form) form.reset();
-
-            ['form-item', 'form-color', 'form-location'].forEach(id => {
-                const el = document.getElementById(id);
-                if (el) el.selectedIndex = 0;
-            });
-
-            ['item', 'color', 'location'].forEach(f => {
-                const otherEl = document.getElementById(`form-${f}-other`);
+            ['item', 'color', 'location'].forEach(field => {
+                const otherEl = document.getElementById(`form-${field}-other`);
                 if (otherEl) {
                     otherEl.classList.add('hidden');
                     otherEl.required = false;
                     otherEl.value = '';
                 }
             });
-
-            ['form-title', 'form-name', 'form-phone', 'form-email', 'form-desc', 'form-secret-question'].forEach(id => {
-                const el = document.getElementById(id);
-                if (el) {
-                    el.value = '';
-                    el.readOnly = false;
-                    el.style.opacity = '1';
-                    el.style.cursor = 'text';
-                }
-            });
-
+            const sq = document.getElementById('form-secret-question');
+            if (sq) sq.value = '';
             removeSelectedFile();
         }
 
         function openReportModal(type) {
-            if (!requireAuth(`file a ${type} report`)) return;
-
+            if (!requireAuth('submit a report')) return;
             resetReportFormFields();
             document.getElementById('form-type').value = type;
             document.getElementById('modal-title').innerText = type === 'lost' ? 'Report Lost Belonging' : 'Report Found Belonging';
+            document.getElementById('field-secret-question').classList.toggle('hidden', type !== 'found');
 
-            // Show Blind Verification Secret Detail field for Found items
-            const secretField = document.getElementById('field-secret-question');
-            if (secretField) {
-                secretField.classList.toggle('hidden', type !== 'found');
+            if (currentUser) {
+                document.getElementById('form-name').value = currentUser.name;
+                document.getElementById('form-email').value = currentUser.email;
             }
 
             const submitBtn = document.getElementById('report-submit-btn');
@@ -4244,20 +4470,6 @@
             submitBtn.style.padding = '8px 16px';
             submitBtn.style.borderRadius = '12px';
             submitBtn.style.fontSize = '12px';
-
-            const nameInput = document.getElementById('form-name');
-            const emailInput = document.getElementById('form-email');
-            if (currentUser) {
-                nameInput.value = currentUser.name;
-                nameInput.readOnly = true;
-                nameInput.style.opacity = '0.6';
-                nameInput.style.cursor = 'not-allowed';
-
-                emailInput.value = currentUser.email;
-                emailInput.readOnly = true;
-                emailInput.style.opacity = '0.6';
-                emailInput.style.cursor = 'not-allowed';
-            }
 
             document.getElementById('report-modal').classList.remove('hidden');
             lockBodyScroll(true);
@@ -4275,12 +4487,6 @@
             lockBodyScroll(false);
         }
 
-        function openSuccessModal() {
-            document.getElementById('success-modal').classList.remove('hidden');
-            lockBodyScroll(true);
-            refreshIcons();
-        }
-
         function closeSuccessModal() {
             document.getElementById('success-modal').classList.add('hidden');
             lockBodyScroll(false);
@@ -4290,35 +4496,35 @@
             e.preventDefault();
             if (!requireAuth('submit a report')) return;
 
-            await runBuffered('Uploading report...', async () => {
-                const itemVal = document.getElementById('form-item').value;
-                const colorVal = document.getElementById('form-color').value;
-                const locationVal = document.getElementById('form-location').value;
+            const itemSelect = document.getElementById('form-item').value;
+            const finalItem = itemSelect === 'OTHER' ? document.getElementById('form-item-other').value.trim() : itemSelect;
 
-                const finalItem = itemVal === 'OTHER' ? document.getElementById('form-item-other').value.trim() : itemVal;
-                const finalColor = colorVal === 'OTHER' ? document.getElementById('form-color-other').value.trim() : colorVal;
-                const finalLocation = locationVal === 'OTHER' ? document.getElementById('form-location-other').value.trim() : locationVal;
+            const colorSelect = document.getElementById('form-color').value;
+            const finalColor = colorSelect === 'OTHER' ? document.getElementById('form-color-other').value.trim() : colorSelect;
 
-                const formData = new FormData();
-                formData.append('type', document.getElementById('form-type').value);
-                formData.append('title', document.getElementById('form-title').value.trim());
-                formData.append('item', finalItem);
-                formData.append('color', finalColor);
-                formData.append('location', finalLocation);
-                formData.append('date', new Date().toISOString().split('T')[0]);
-                formData.append('reporter_name', currentUser.name);
-                formData.append('reporter_email', currentUser.email);
-                formData.append('reporter_phone', document.getElementById('form-phone').value.trim());
-                formData.append('description', document.getElementById('form-desc').value.trim());
+            const locSelect = document.getElementById('form-location').value;
+            const finalLoc = locSelect === 'OTHER' ? document.getElementById('form-location-other').value.trim() : locSelect;
+
+            const type = document.getElementById('form-type').value;
+            const formData = new FormData();
+            formData.append('type', type);
+            formData.append('title', document.getElementById('form-title').value);
+            formData.append('item', finalItem);
+            formData.append('color', finalColor);
+            formData.append('location', finalLoc);
+            formData.append('date', new Date().toISOString().split('T')[0]);
+            formData.append('reporter_name', document.getElementById('form-name').value);
+            formData.append('reporter_email', document.getElementById('form-email').value);
+            formData.append('reporter_phone', document.getElementById('form-phone').value.replace(/[^0-9]/g, ''));
+            formData.append('description', document.getElementById('form-desc').value);
+            if (type === 'found') {
                 formData.append('secret_question', document.getElementById('form-secret-question').value.trim());
+            }
 
+            await runBuffered('Compressing & submitting report...', async () => {
                 if (selectedImageFile) {
-                    try {
-                        const compressed = await compressImageFile(selectedImageFile);
-                        formData.append('image', compressed || selectedImageFile);
-                    } catch (_) {
-                        formData.append('image', selectedImageFile);
-                    }
+                    const compressedFile = await compressImageFile(selectedImageFile, 1280, 0.80);
+                    formData.append('image', compressedFile, compressedFile.name);
                 }
 
                 try {
@@ -4328,197 +4534,248 @@
                         body: formData
                     });
                     const data = await res.json();
-
                     if (res.ok && data.success) {
                         closeModal();
-                        openSuccessModal();
                         await fetchItems(true);
+                        document.getElementById('success-modal').classList.remove('hidden');
+                        lockBodyScroll(true);
+                        refreshIcons();
                     } else {
-                        showToast(data.error || "Failed to save report.", 'error', 3200);
+                        showToast(data.error || "Failed to save report.", 'error', 3500);
                     }
                 } catch (err) {
-                    console.error("Save error:", err);
-                    showToast("Server Connection Error.", 'error', 3200);
+                    showToast("Connection error. Could not reach api.php.", 'error', 3500);
                 }
-            }, e, 'Uploading...');
+            }, e, 'Submitting...');
         }
 
-        async function markResolved(id) {
-            if (!requireAuth('mark an item as claimed')) return;
+        async function markResolved(btnEl, id) {
+            if (!requireAuth('mark this item as claimed')) return;
             await runBuffered('Marking item as claimed...', async () => {
-                try {
-                    const res = await fetch('api.php', {
-                        method: 'PUT',
-                        headers: getHeaders(true),
-                        body: JSON.stringify({ id })
-                    });
-                    if (res.ok) {
-                        await fetchItems(true);
-                        showToast('Marked as claimed (image removed after 7 days)', 'success', 2600);
-                    } else {
-                        const err = await res.json().catch(() => ({}));
-                        showToast(err.error || "Action denied.", 'error', 2600);
-                    }
-                } catch (err) {
-                    console.error("Update error:", err);
+                const res = await fetch('api.php', {
+                    method: 'PUT',
+                    headers: getHeaders(true),
+                    body: JSON.stringify({ id: id, status: 'resolved' })
+                });
+                if (res.ok) {
+                    showToast('Item marked as claimed!', 'success', 2400);
+                    await fetchItems(true);
+                } else {
+                    const data = await res.json();
+                    showToast(data.error || 'Action denied.', 'error', 2800);
                 }
-            });
+            }, btnEl, 'Updating...');
+        }
+
+        async function deleteItem(btnEl, id) {
+            if (!requireAuth('delete this report')) return;
+            if (!confirm('Are you sure you want to permanently delete this report?')) return;
+            await runBuffered('Deleting report...', async () => {
+                const res = await fetch('api.php', {
+                    method: 'DELETE',
+                    headers: getHeaders(true),
+                    body: JSON.stringify({ id: id })
+                });
+                if (res.ok) {
+                    showToast('Report deleted', 'info', 2200);
+                    await fetchItems(true);
+                } else {
+                    const data = await res.json();
+                    showToast(data.error || 'Delete failed.', 'error', 2800);
+                }
+            }, btnEl, 'Deleting...');
         }
 
         async function resolvePair(lostId, foundId) {
-            if (!requireAuth('resolve a match pair')) return;
+            if (!currentUser || currentUser.role !== 'admin') {
+                showToast('Only administrators can resolve match pairs directly.', 'error', 3000);
+                return;
+            }
             await runBuffered('Resolving matched pair...', async () => {
-                try {
-                    const [res1, res2] = await Promise.all([
-                        fetch('api.php', { method: 'PUT', headers: getHeaders(true), body: JSON.stringify({ id: lostId }) }),
-                        fetch('api.php', { method: 'PUT', headers: getHeaders(true), body: JSON.stringify({ id: foundId }) })
-                    ]);
-                    if (res1.ok && res2.ok) {
-                        await fetchItems(true);
-                        showToast('Matched pair marked as claimed', 'success', 2400);
-                    } else {
-                        showToast("Permission denied to resolve one or both items.", 'error', 2800);
-                    }
-                } catch (err) {
-                    console.error("Pair resolution error:", err);
+                const [r1, r2] = await Promise.all([
+                    fetch('api.php', { method: 'PUT', headers: getHeaders(true), body: JSON.stringify({ id: lostId, status: 'resolved' }) }),
+                    fetch('api.php', { method: 'PUT', headers: getHeaders(true), body: JSON.stringify({ id: foundId, status: 'resolved' }) })
+                ]);
+                if (r1.ok && r2.ok) {
+                    showToast('Both reports marked as claimed!', 'success', 2800);
+                    await fetchItems(true);
+                } else {
+                    showToast('Failed to resolve match pair.', 'error', 2800);
                 }
             });
         }
 
-        async function deleteRecord(id) {
-            if (!requireAuth('delete a report')) return;
-            if (!confirm("Permanently remove this report and its uploaded image?")) return;
-            await runBuffered('Deleting report...', async () => {
-                try {
-                    const res = await fetch('api.php', {
-                        method: 'DELETE',
-                        headers: getHeaders(true),
-                        body: JSON.stringify({ id })
-                    });
-                    if (res.ok) {
-                        await fetchItems(true);
-                        showToast('Report & image permanently deleted', 'info', 2400);
-                    } else {
-                        const err = await res.json().catch(() => ({}));
-                        showToast(err.error || "Permission denied.", 'error', 2600);
-                    }
-                } catch (err) {
-                    console.error("Delete error:", err);
-                }
-            });
-        }
-
-        /* ============================================================
-           DETAILS MODAL + BLIND CLAIM FORM + HANDOVER PIN + QR + SHARE
-           - Claimed (resolved) items show ONLY database text fields
-             and do NOT render an image.
-           ============================================================ */
         function viewDetails(id) {
-            const item = items.find(i => parseInt(i.id, 10) === parseInt(id, 10));
+            const item = items.find(i => i.id == id);
             if (!item) return;
 
-            currentDetailItemId = parseInt(id, 10);
+            currentDetailItemId = parseInt(item.id, 10);
             document.getElementById('qr-panel').classList.add('hidden');
 
-            const isLost = item.type === 'lost';
             const isResolved = item.status === 'resolved';
-            const itemType = item.item || item.category || 'N/A';
-            const safeImg = isResolved ? '' : sanitizeImageUrl(item.image_url);
-            const isOwner = currentUser && isItemOwner(item);
-            const isAdmin = currentUser && currentUser.role === 'admin';
+            const isLost = item.type === 'lost';
+            const isLoggedIn = Boolean(currentUser && currentUser.id);
+            const isAdmin = Boolean(isLoggedIn && currentUser.role === 'admin');
+            const isOwner = isItemOwner(item);
+            const safeImg = !isResolved ? sanitizeImageUrl(item.image_url) : '';
+
             const claims = Array.isArray(item.claims) ? item.claims : [];
-            const myClaim = currentUser
+            const pendingClaims = claims.filter(c => c.status === 'pending');
+            const approvedClaim = claims.find(c => c.status === 'approved');
+            const myClaim = isLoggedIn
                 ? claims.find(c => parseInt(c.claimant_id, 10) === parseInt(currentUser.id, 10))
                 : null;
 
-            const badgeClass = isResolved ? 'badge-admin' : (isLost ? 'badge-lost' : 'badge-found');
+            const contactHtml = isLoggedIn ? `
+                <div style="background: var(--bg-black); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 4px; font-size: 12px;">
+                    <span class="text-muted" style="font-size: 10px; font-weight: 700; text-transform: uppercase;">Reporter Details</span>
+                    <div style="color: var(--text-white); font-weight: 600;">${escapeHTML(item.reporter_name || 'Anonymous')}</div>
+                    <div class="text-brand" style="word-break: break-all;">${escapeHTML(item.reporter_email || 'No Email')}</div>
+                    <div class="text-muted">${escapeHTML(item.reporter_phone || 'No Phone Provided')}</div>
+                </div>
+            ` : `
+                <div style="background: var(--bg-black); border: 1px solid var(--admin-gold-border); border-radius: 12px; padding: 14px; text-align: center;">
+                    <i data-lucide="lock" class="text-admin" style="width: 18px; height: 18px; margin: 0 auto 6px;"></i>
+                    <p style="margin: 0; font-size: 12px; font-weight: 700; color: var(--text-white);">Contact Details Masked</p>
+                    <p class="text-muted" style="margin: 4px 0 10px; font-size: 11px;">Log in with your @hitam.org account to submit an ownership claim or contact the reporter.</p>
+                    <button onclick="closeDetailsModal(); openAuthModal('login');" class="btn-user-primary" style="padding: 6px 14px; border-radius: 8px; font-size: 12px;">Log In to Claim / View Contact</button>
+                </div>
+            `;
 
-            // Blind Verification & Claim UI for Found Items
-            let claimSectionHtml = '';
-            if (!isResolved && !isLost) {
-                if (isOwner || isAdmin) {
-                    claimSectionHtml = renderFinderClaimsPanel(item);
-                } else if (!currentUser) {
-                    claimSectionHtml = `
-                        <div style="background: var(--bg-black); border: 1px solid var(--admin-gold-border); border-radius: 12px; padding: 12px; font-size: 12px;">
-                            <div class="text-admin" style="font-weight: 700; margin-bottom: 4px;">Is this your belonging?</div>
-                            <p class="text-muted" style="margin: 0 0 8px; font-size: 11px;">Log in with your @hitam.org account to submit blind ownership verification and receive a 4-digit Handover PIN.</p>
-                            <button onclick="closeDetailsModal(); openAuthModal('login');" class="btn-admin" style="padding: 6px 12px; border-radius: 8px; font-size: 11px;">Log In to Claim Item</button>
+            // Blind Verification & Handover PIN Section for Found Items
+            let verificationHtml = '';
+            if (item.type === 'found' && !isResolved) {
+                if (!isLoggedIn) {
+                    verificationHtml = `
+                        <div style="background: var(--admin-gold-soft); border: 1px solid var(--admin-gold-border); border-radius: 12px; padding: 12px; font-size: 12px;">
+                            <div class="text-admin" style="font-weight: 700; display: flex; align-items: center; gap: 6px;">
+                                <i data-lucide="shield-check" style="width: 15px; height: 15px;"></i>
+                                <span>Blind Ownership Verification Required</span>
+                            </div>
+                            <p class="text-muted" style="margin: 4px 0 0; font-size: 11px;">Log in to view the finder's verification prompt and request your 4-digit Handover PIN.</p>
                         </div>
                     `;
-                } else if (myClaim) {
-                    claimSectionHtml = `
-                        <div style="background: var(--bg-black); border: 1px solid ${myClaim.status === 'approved' ? 'var(--found-green-border)' : 'var(--admin-gold-border)'}; border-radius: 12px; padding: 12px; font-size: 12px;">
-                            <div style="display: flex; align-items: center; justify-content: space-between;">
-                                <span style="font-weight: 700; color: var(--text-white);">Your Ownership Claim</span>
-                                <span class="badge ${myClaim.status === 'approved' ? 'badge-found' : (myClaim.status === 'rejected' ? 'badge-lost' : 'badge-admin')}">${escapeHTML(myClaim.status).toUpperCase()}</span>
+                } else if (isOwner || isAdmin) {
+                    verificationHtml = `
+                        <div style="background: var(--bg-black); border: 1px solid var(--admin-gold-border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px;">
+                            <div class="text-admin" style="font-size: 11px; font-weight: 700; text-transform: uppercase; display: flex; align-items: center; gap: 6px;">
+                                <i data-lucide="shield-check" style="width: 14px; height: 14px;"></i>
+                                <span>Finder Verification &amp; Handover Control</span>
                             </div>
-                            <p class="text-muted" style="margin: 6px 0 0; font-size: 11px;">Submitted answer: "${escapeHTML(myClaim.answer)}"</p>
-                            ${myClaim.status === 'approved' && myClaim.handover_pin ? `
-                                <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border-subtle); text-align: center;">
-                                    <div class="text-admin" style="font-size: 10px; font-weight: 700; text-transform: uppercase; margin-bottom: 6px;">Your 4-Digit Handover PIN</div>
-                                    <div class="pin-box">${escapeHTML(myClaim.handover_pin)}</div>
-                                    <div class="text-muted" style="font-size: 10px; margin-top: 6px;">Show this PIN to the finder during campus handover to complete pickup.</div>
+                            ${item.secret_question ? `
+                                <div style="background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 8px 10px; font-size: 11px;">
+                                    <span class="text-muted" style="font-weight: 700;">Verification Prompt Shown to Claimants:</span>
+                                    <div style="color: var(--text-white); margin-top: 2px;">${escapeHTML(item.secret_question)}</div>
                                 </div>
                             ` : ''}
+                            ${approvedClaim ? `
+                                <div style="background: var(--found-green-soft); border: 1px solid var(--found-green-border); border-radius: 10px; padding: 10px;">
+                                    <div class="text-found" style="font-size: 11px; font-weight: 700;">Approved Claimant: ${escapeHTML(approvedClaim.claimant_name)} (${escapeHTML(approvedClaim.claimant_email)})</div>
+                                    <p class="text-muted" style="margin: 4px 0 8px; font-size: 11px;">Meet on campus and enter the claimant's 4-digit Handover PIN below to complete pickup:</p>
+                                    <div style="display: flex; gap: 8px;">
+                                        <input type="text" id="modal-pin-input-${parseInt(approvedClaim.id, 10)}" name="handover_pin_modal_${parseInt(approvedClaim.id, 10)}" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" placeholder="Enter 4-digit PIN" class="input-field" style="font-family: monospace; letter-spacing: 0.25em; font-size: 14px;">
+                                        <button onclick="verifyHandoverPin(this, ${parseInt(approvedClaim.id, 10)})" class="btn-found" style="padding: 8px 14px; border-radius: 10px; font-size: 12px; white-space: nowrap;">Verify PIN</button>
+                                    </div>
+                                </div>
+                            ` : ''}
+                            ${pendingClaims.length > 0 ? `
+                                <div style="display: flex; flex-direction: column; gap: 8px;">
+                                    <div style="font-size: 11px; font-weight: 700; color: var(--text-white);">Pending Ownership Claims (${pendingClaims.length}):</div>
+                                    ${pendingClaims.map(c => `
+                                        <div style="background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 10px; font-size: 11px;">
+                                            <div style="font-weight: 700; color: var(--text-white);">${escapeHTML(c.claimant_name)} <span class="text-brand">(${escapeHTML(c.claimant_email)})</span></div>
+                                            <div style="color: var(--admin-gold-bright); margin-top: 4px;">Submitted Answer: "${escapeHTML(c.answer)}"</div>
+                                            <div style="display: flex; gap: 8px; margin-top: 8px;">
+                                                <button onclick="reviewClaim(this, ${parseInt(c.id, 10)}, 'approved')" class="btn-found" style="padding: 5px 12px; border-radius: 8px; font-size: 11px;">Approve &amp; Issue PIN</button>
+                                                <button onclick="reviewClaim(this, ${parseInt(c.id, 10)}, 'rejected')" class="btn-lost-soft" style="padding: 5px 12px; border-radius: 8px; font-size: 11px;">Reject</button>
+                                            </div>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            ` : (!approvedClaim ? `<p class="text-muted" style="margin: 0; font-size: 11px;">No ownership claims submitted yet. When someone claims this item, their verification answer will appear here.</p>` : '')}
+                        </div>
+                    `;
+                } else if (myClaim && myClaim.status === 'approved') {
+                    verificationHtml = `
+                        <div style="background: var(--bg-black); border: 1px solid var(--found-green-border); border-radius: 12px; padding: 14px; text-align: center;">
+                            <div class="text-found" style="font-size: 11px; font-weight: 800; text-transform: uppercase;">Ownership Approved!</div>
+                            <p class="text-muted" style="margin: 4px 0 10px; font-size: 11px;">Show or tell this 4-digit Handover PIN to the finder when collecting your belonging:</p>
+                            <div class="pin-box">${escapeHTML(myClaim.handover_pin || '----')}</div>
+                        </div>
+                    `;
+                } else if (myClaim && myClaim.status === 'pending') {
+                    verificationHtml = `
+                        <div style="background: var(--bg-black); border: 1px solid var(--admin-gold-border); border-radius: 12px; padding: 12px; font-size: 12px;">
+                            <div class="text-admin" style="font-weight: 700;">Claim Pending Finder Review</div>
+                            <p class="text-muted" style="margin: 4px 0 0; font-size: 11px;">Your submitted answer: "${escapeHTML(myClaim.answer)}"</p>
                         </div>
                     `;
                 } else {
-                    claimSectionHtml = `
-                        <form onsubmit="submitItemClaim(event, ${currentDetailItemId})" style="background: var(--bg-black); border: 1px solid var(--found-green-border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
-                            <div style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--found-green-bright);">
-                                <i data-lucide="shield-check" style="width: 15px; height: 15px;"></i>
-                                <span>Claim This Found Item (Blind Verification)</span>
+                    verificationHtml = `
+                        <form onsubmit="submitClaim(event, ${currentDetailItemId})" style="background: var(--bg-black); border: 1px solid var(--found-green-border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px;">
+                            <div class="text-found" style="font-size: 11px; font-weight: 700; text-transform: uppercase; display: flex; align-items: center; gap: 6px;">
+                                <i data-lucide="shield-check" style="width: 14px; height: 14px;"></i>
+                                <span>Claim This Found Belonging</span>
                             </div>
-                            <p class="text-muted" style="margin: 0; font-size: 11px; line-height: 1.4;">
-                                Describe a unique hidden detail (e.g., wallpaper, sticker, engraved initials, contents, or serial digits) so the finder can confirm ownership.
-                            </p>
-                            <textarea id="claim-answer-${currentDetailItemId}" rows="2" required placeholder="Enter unique identifying details..." class="input-field" style="font-size: 12px; resize: none;"></textarea>
-                            <div style="display: flex; justify-content: flex-end;">
-                                <button type="submit" class="btn-found" style="padding: 7px 14px; border-radius: 9px; font-size: 12px;">Submit Verification Claim</button>
-                            </div>
+                            ${item.secret_question ? `
+                                <div style="background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 10px; padding: 10px 12px;">
+                                    <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--admin-gold-bright);">
+                                        Finder's Verification Question
+                                    </div>
+                                    <div style="font-size: 13.5px; color: var(--text-white); font-weight: 600; margin-top: 4px;">
+                                        ${escapeHTML(item.secret_question)}
+                                    </div>
+                                </div>
+                            ` : ''}
+                            <p class="text-muted" style="margin: 0; font-size: 11px;">${item.secret_question ? 'Answer the finder\'s verification question above (plus any extra identifying proof):' : 'Describe a unique mark, serial number, wallpaper, or hidden detail only the real owner would know:'}</p>
+                            <textarea id="claim-answer-input" rows="2" required placeholder="Enter your verification answer..." class="input-field" style="resize: none; font-size: 12px;"></textarea>
+                            <button type="submit" class="btn-found" style="padding: 8px 12px; border-radius: 10px; font-size: 12px;">Submit Ownership Claim</button>
                         </form>
                     `;
                 }
             }
 
-            const contactHtml = currentUser
-                ? `
-                    <div style="font-weight: 600; color: var(--text-white); font-size: 13px;">${escapeHTML(item.reporter_name || 'Campus Member')}</div>
-                    <div class="text-brand" style="font-size: 12px; margin-top: 2px;">${escapeHTML(item.reporter_email || 'N/A')}</div>
-                    ${item.reporter_phone ? `<div class="text-muted" style="font-size: 12px; margin-top: 2px;">Phone: ${escapeHTML(item.reporter_phone)}</div>` : ''}
-                `
-                : `
-                    <div class="text-muted" style="font-size: 12px;">Reporter contact details are hidden for guests.</div>
-                    <button onclick="closeDetailsModal(); openAuthModal('login');" class="btn-user-outline" style="margin-top: 8px; padding: 6px 12px; border-radius: 8px; font-size: 11px;">Log In to View Contact &amp; Claim</button>
-                `;
-
             document.getElementById('details-content').innerHTML = `
                 ${safeImg ? `
-                    <div class="item-thumb" style="margin-bottom: 4px;" data-img="${escapeHTML(safeImg)}">
-                        <img src="${escapeHTML(safeImg)}" alt="${escapeHTML(item.title)}">
+                    <div data-img="${escapeHTML(safeImg)}" class="item-thumb" style="margin-bottom: 4px;">
+                        <img src="${escapeHTML(safeImg)}" alt="${escapeHTML(item.title)}" onerror="this.parentElement.style.display='none'">
                         <div class="item-thumb-overlay">
-                            <i data-lucide="zoom-in" class="text-admin" style="width: 16px; height: 16px;"></i>
-                            <span>Expand Photo</span>
+                            <i data-lucide="zoom-in" style="width: 16px; height: 16px;"></i>
+                            <span>Click to inspect photo</span>
                         </div>
                     </div>
                 ` : ''}
+
                 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                    <span class="badge ${badgeClass}">${isResolved ? 'Claimed' : escapeHTML(item.type).toUpperCase()}</span>
-                    <span class="text-muted" style="font-size: 11px;">Reported ${escapeHTML(timeAgo(item.created_at || item.date))} (${escapeHTML(item.date)})</span>
+                    <span class="badge ${isResolved ? 'badge-admin' : (isLost ? 'badge-lost' : 'badge-found')}">
+                        ${isResolved ? 'CLAIMED' : (isLost ? 'LOST' : 'FOUND')}
+                    </span>
+                    <span class="text-muted" style="font-size: 11px;">${escapeHTML(timeAgo(item.created_at || item.date))}</span>
                 </div>
-                <h4 style="margin: 0; font-size: 18px; font-weight: 700; color: var(--text-white);">${escapeHTML(item.title)}</h4>
-                <p style="margin: 0; font-size: 13px; color: var(--text-white); line-height: 1.5;">${escapeHTML(item.description || 'No description provided.')}</p>
-                <div class="three-col-grid" style="background: var(--bg-black); padding: 12px; border-radius: 12px; border: 1px solid var(--border-subtle); font-size: 12px;">
-                    <div><span class="text-muted" style="font-size: 10px; display: block;">Item</span><span style="color: var(--text-white); font-weight: 600;">${escapeHTML(itemType)}</span></div>
-                    <div><span class="text-muted" style="font-size: 10px; display: block;">Color</span><span style="color: var(--text-white); font-weight: 600;">${escapeHTML(item.color)}</span></div>
-                    <div><span class="text-muted" style="font-size: 10px; display: block;">Location</span><span style="color: var(--text-white); font-weight: 600;">${escapeHTML(item.location)}</span></div>
+                <h4 style="margin: 0; font-size: 17px; font-weight: 700; color: var(--text-white);">${escapeHTML(item.title)}</h4>
+                <p class="text-muted" style="margin: 0; font-size: 13px; line-height: 1.5;">${escapeHTML(item.description || 'No additional description.')}</p>
+                
+                <div class="two-col-grid" style="font-size: 12px;">
+                    <div class="float-cell" style="background: var(--bg-black); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 10px;">
+                        <span class="text-muted" style="display: block; font-size: 10px;">Item</span>
+                        <span style="font-weight: 600; color: var(--text-white);">${escapeHTML(item.item || item.category)}</span>
+                    </div>
+                    <div class="float-cell" style="background: var(--bg-black); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 10px;">
+                        <span class="text-muted" style="display: block; font-size: 10px;">Color</span>
+                        <span style="font-weight: 600; color: var(--text-white);">${escapeHTML(item.color)}</span>
+                    </div>
+                    <div class="float-cell" style="background: var(--bg-black); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 10px;">
+                        <span class="text-muted" style="display: block; font-size: 10px;">Location</span>
+                        <span style="font-weight: 600; color: var(--text-white);">${escapeHTML(item.location)}</span>
+                    </div>
+                    <div class="float-cell" style="background: var(--bg-black); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 10px;">
+                        <span class="text-muted" style="display: block; font-size: 10px;">Reported</span>
+                        <span style="font-weight: 600; color: var(--text-white);">${escapeHTML(timeAgo(item.created_at || item.date))}</span>
+                    </div>
                 </div>
-                ${claimSectionHtml}
-                <div style="background: var(--bg-black); padding: 12px; border-radius: 12px; border: 1px solid var(--border-subtle); font-size: 12px;">
-                    <span class="text-muted" style="font-size: 10px; display: block; text-transform: uppercase; font-weight: 700; margin-bottom: 4px;">Reporter Contact</span>
-                    ${contactHtml}
-                </div>
+
+                ${verificationHtml}
+                ${contactHtml}
             `;
 
             const similarSection = document.getElementById('similar-items-section');
@@ -4527,15 +4784,15 @@
             if (similar.length > 0) {
                 similarSection.classList.remove('hidden');
                 similarList.innerHTML = similar.map(s => {
-                    const sid = parseInt(s.item.id, 10);
+                    const simId = parseInt(s.item.id, 10);
                     return `
-                    <div onclick="viewDetails(${sid})" class="float-cell" style="cursor: pointer; background: var(--bg-black); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 9px 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                    <div onclick="viewDetails(${simId})" class="float-cell" style="cursor: pointer; background: var(--bg-black); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 9px 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
                         <div style="min-width: 0;">
                             <div style="display: flex; align-items: center; gap: 6px;">
-                                <span class="badge ${s.item.type === 'lost' ? 'badge-lost' : 'badge-found'}" style="font-size: 9px; padding: 2px 6px;">${escapeHTML(s.item.type).toUpperCase()}</span>
-                                <span class="line-clamp-1" style="font-size: 12px; font-weight: 700; color: var(--text-white);">${escapeHTML(s.item.title)}</span>
+                                <span class="badge ${s.item.type === 'lost' ? 'badge-lost' : 'badge-found'}" style="padding: 1px 6px;">${escapeHTML(s.item.type)}</span>
+                                <span style="font-size: 12px; font-weight: 600; color: var(--text-white);" class="line-clamp-1">${escapeHTML(s.item.title)}</span>
                             </div>
-                            <div class="text-muted" style="font-size: 10px; margin-top: 3px;">${escapeHTML(s.reasons.join(' • ') || s.item.location)}</div>
+                            <div class="text-muted" style="font-size: 10px; margin-top: 3px;">${escapeHTML(s.item.location)} &bull; ${escapeHTML(s.reasons.join(' &bull; '))}</div>
                         </div>
                         <span class="badge badge-admin" style="flex-shrink: 0;">${s.score}%</span>
                     </div>
@@ -4549,73 +4806,60 @@
             refreshIcons();
         }
 
-        function closeDetailsModal() {
-            currentDetailItemId = null;
-            document.getElementById('details-modal').classList.add('hidden');
-            lockBodyScroll(false);
-        }
-
-        function getItemShareUrl(id) {
-            return `${window.location.origin}${window.location.pathname}#item-${id}`;
-        }
-
         function showItemQR() {
-            if (currentDetailItemId === null) return;
+            if (!currentDetailItemId) return;
             const panel = document.getElementById('qr-panel');
             const container = document.getElementById('qr-code-container');
             if (!panel.classList.contains('hidden')) {
                 panel.classList.add('hidden');
                 return;
             }
-            const shareUrl = getItemShareUrl(currentDetailItemId);
+            const shareUrl = `${window.location.origin}${window.location.pathname}#item-${currentDetailItemId}`;
             container.innerHTML = '';
             if (window.QRCode && !window.__qrUnavailable) {
                 new QRCode(container, {
                     text: shareUrl,
-                    width: 140,
-                    height: 140,
+                    width: 148,
+                    height: 148,
                     colorDark: '#050505',
                     colorLight: '#ffffff',
                     correctLevel: QRCode.CorrectLevel.M
                 });
             } else {
-                container.innerHTML = `<div style="color:#050505; font-size:11px; font-weight:700; padding:8px; max-width:200px; word-break:break-all;">${escapeHTML(shareUrl)}</div>`;
+                container.innerHTML = `<div style="color: #050505; font-size: 11px; padding: 8px; max-width: 220px; word-break: break-all;">${escapeHTML(shareUrl)}</div>`;
             }
             panel.classList.remove('hidden');
         }
 
         async function shareCurrentItem() {
-            if (currentDetailItemId === null) return;
-            const shareUrl = getItemShareUrl(currentDetailItemId);
-            const item = items.find(i => parseInt(i.id, 10) === currentDetailItemId);
-            const title = item ? `ReclaimX: ${item.title}` : 'ReclaimX Campus Report';
-
-            if (navigator.share) {
-                try {
-                    await navigator.share({ title, url: shareUrl });
-                    return;
-                } catch (_) {}
-            }
+            if (!currentDetailItemId) return;
+            const item = items.find(i => i.id == currentDetailItemId);
+            const shareUrl = `${window.location.origin}${window.location.pathname}#item-${currentDetailItemId}`;
+            const shareTitle = item ? `ReclaimX: ${item.title}` : 'ReclaimX Report';
             try {
-                await navigator.clipboard.writeText(shareUrl);
-                showToast('Report link copied to clipboard', 'success', 2400);
-            } catch (_) {
-                showToast(shareUrl, 'info', 4000);
-            }
+                if (navigator.share) {
+                    await navigator.share({ title: shareTitle, url: shareUrl });
+                } else if (navigator.clipboard) {
+                    await navigator.clipboard.writeText(shareUrl);
+                    showToast('Direct report link copied to clipboard!', 'success', 2400);
+                }
+            } catch (_) {}
         }
 
-        /* ============================================================
-           INITIALIZATION WITH SKELETON & BUFFER
-           ============================================================ */
-        (async function init() {
+        function closeDetailsModal() {
+            document.getElementById('details-modal').classList.add('hidden');
+            currentDetailItemId = null;
+            lockBodyScroll(false);
+        }
+
+        async function initApp() {
             const dashFeed = document.getElementById('dashboard-feed');
             if (dashFeed) dashFeed.innerHTML = renderSkeletonCards(3);
+            await checkSession();
+            await fetchItems(true);
+        }
 
-            await runBuffered('Loading ReclaimX portal...', async () => {
-                await checkSession();
-                await fetchItems(true);
-            });
-        })();
+        initApp();
     </script>
 </body>
 </html>

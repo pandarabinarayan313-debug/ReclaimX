@@ -154,7 +154,7 @@ function saveUploadedImage(array $file): ?string {
 }
 
 /* ============================================================
-   SMTP EMAIL DELIVERY (USES CONSTANTS FROM config.php)
+   SMTP EMAIL DELIVERY (OTP & CLAIM NOTIFICATIONS)
    ============================================================ */
 function smtpReadResponse($socket): string {
     $response = '';
@@ -174,13 +174,12 @@ function smtpSendCommand($socket, string $cmd, array $expectedCodes): bool {
     return in_array($code, $expectedCodes, true);
 }
 
-function sendOtpMail(string $to, string $otp, string $purpose): bool {
-    $subject = ($purpose === 'forgot_password')
-        ? 'ReclaimX Password Reset OTP'
-        : 'ReclaimX Account Verification OTP';
-    $bodyText = "Your ReclaimX 6-digit verification code is: {$otp}\r\n\r\nThis code expires in 10 minutes.";
+function sendNotificationMail(string $to, string $subject, string $bodyText): bool {
+    if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
+        return false;
+    }
 
-    $fromEmail = defined('SMTP_USER') ? SMTP_USER : ('noreply' . CAMPUS_DOMAIN);
+    $fromEmail = defined('SMTP_USER') && SMTP_USER !== '' ? SMTP_USER : ('noreply' . CAMPUS_DOMAIN);
     $fromName  = defined('SMTP_FROM_NAME') ? SMTP_FROM_NAME : 'ReclaimX Campus Portal';
 
     // Fallback to native mail() if SMTP credentials are not configured yet
@@ -254,6 +253,14 @@ function sendOtpMail(string $to, string $otp, string $purpose): bool {
     fclose($socket);
 
     return $sent;
+}
+
+function sendOtpMail(string $to, string $otp, string $purpose): bool {
+    $subject = ($purpose === 'forgot_password')
+        ? 'ReclaimX Password Reset OTP'
+        : 'ReclaimX Account Verification OTP';
+    $bodyText = "Your ReclaimX 6-digit verification code is: {$otp}\r\n\r\nThis code expires in 10 minutes.";
+    return sendNotificationMail($to, $subject, $bodyText);
 }
 
 /* ============================================================
@@ -490,7 +497,7 @@ if ($action === 'submit_claim' && $method === 'POST') {
         respond(['error' => 'Please enter your verification details to claim this item.'], 400);
     }
 
-    $stmt = $pdo->prepare("SELECT id, type, status, user_id, reporter_email FROM items WHERE id = ?");
+    $stmt = $pdo->prepare("SELECT id, title, type, status, user_id, reporter_name, reporter_email FROM items WHERE id = ?");
     $stmt->execute([$itemId]);
     $item = $stmt->fetch();
 
@@ -517,7 +524,19 @@ if ($action === 'submit_claim' && $method === 'POST') {
     ");
     $ins->execute([$itemId, $user['id'], $answer, getClientIp()]);
 
-    respond(['success' => true, 'message' => 'Claim submitted! The finder will review your answer.']);
+    // Notify the finder via SMTP email
+    if (!empty($item['reporter_email'])) {
+        $finderName = $item['reporter_name'] ?: 'Finder';
+        $subject    = "ReclaimX: New Ownership Claim on \"{$item['title']}\"";
+        $bodyText   = "Hello {$finderName},\r\n\r\n"
+                    . "{$user['name']} ({$user['email']}) submitted an ownership verification claim for your found report:\r\n"
+                    . "Item: {$item['title']}\r\n"
+                    . "Submitted Verification Answer: \"{$answer}\"\r\n\r\n"
+                    . "Please log in to the ReclaimX Campus Portal to review their answer and approve or reject the claim.";
+        @sendNotificationMail((string)$item['reporter_email'], $subject, $bodyText);
+    }
+
+    respond(['success' => true, 'message' => 'Claim submitted! The finder has been notified to review your answer.']);
 }
 
 if ($action === 'review_claim' && $method === 'PUT') {
@@ -531,9 +550,22 @@ if ($action === 'review_claim' && $method === 'PUT') {
     }
 
     $stmt = $pdo->prepare("
-        SELECT c.id, c.item_id, c.status, i.user_id, i.reporter_email, i.status AS item_status
+        SELECT
+            c.id,
+            c.item_id,
+            c.status,
+            u.name AS claimant_name,
+            u.email AS claimant_email,
+            i.title AS item_title,
+            i.location AS item_location,
+            i.user_id,
+            i.reporter_name,
+            i.reporter_email,
+            i.reporter_phone,
+            i.status AS item_status
         FROM claims c
         JOIN items i ON i.id = c.item_id
+        JOIN users u ON u.id = c.claimant_id
         WHERE c.id = ?
     ");
     $stmt->execute([$claimId]);
@@ -565,10 +597,34 @@ if ($action === 'review_claim' && $method === 'PUT') {
             $pdo->rollBack();
             respond(['error' => 'Failed to approve claim.'], 500);
         }
+
+        // Email claimant with 4-digit Handover PIN & finder contact info
+        if (!empty($row['claimant_email'])) {
+            $finderContact = ($row['reporter_name'] ?: 'Finder')
+                . (!empty($row['reporter_email']) ? " ({$row['reporter_email']})" : '')
+                . (!empty($row['reporter_phone']) ? " | Phone: {$row['reporter_phone']}" : '');
+            $subject  = "ReclaimX: Your Claim for \"{$row['item_title']}\" was Approved!";
+            $bodyText = "Hello {$row['claimant_name']},\r\n\r\n"
+                      . "Great news! Your ownership verification claim for \"{$row['item_title']}\" (Location: {$row['item_location']}) has been approved.\r\n\r\n"
+                      . "Your 4-Digit Handover PIN: {$pin}\r\n"
+                      . "Finder Contact Details: {$finderContact}\r\n\r\n"
+                      . "Please coordinate pickup on campus and share this 4-digit PIN with the finder to complete the handover.";
+            @sendNotificationMail((string)$row['claimant_email'], $subject, $bodyText);
+        }
+
         respond(['success' => true, 'message' => 'Claim approved! Ask the claimant for their 4-digit Handover PIN during pickup.']);
     } else {
         $rej = $pdo->prepare("UPDATE claims SET status = 'rejected', handover_pin = NULL WHERE id = ?");
         $rej->execute([$claimId]);
+
+        if (!empty($row['claimant_email'])) {
+            $subject  = "ReclaimX: Update on Your Claim for \"{$row['item_title']}\"";
+            $bodyText = "Hello {$row['claimant_name']},\r\n\r\n"
+                      . "Your ownership verification claim for \"{$row['item_title']}\" was not approved by the finder.\r\n"
+                      . "If you believe this is your item, you may log in to ReclaimX and submit a new claim with more specific identifying details.";
+            @sendNotificationMail((string)$row['claimant_email'], $subject, $bodyText);
+        }
+
         respond(['success' => true, 'message' => 'Claim rejected.']);
     }
 }
@@ -608,8 +664,20 @@ if ($action === 'verify_handover' && $method === 'PUT') {
         respond(['error' => 'Incorrect 4-digit Handover PIN. Please verify with the claimant.'], 400);
     }
 
-    $upd = $pdo->prepare("UPDATE items SET status = 'resolved', resolved_at = COALESCE(resolved_at, NOW()) WHERE id = ?");
-    $upd->execute([$row['item_id']]);
+    $pdo->beginTransaction();
+    try {
+        $upd = $pdo->prepare("UPDATE items SET status = 'resolved', resolved_at = COALESCE(resolved_at, NOW()) WHERE id = ?");
+        $upd->execute([$row['item_id']]);
+
+        // Auto-close any remaining pending claims on this item so none are left orphaned
+        $closeClaims = $pdo->prepare("UPDATE claims SET status = 'rejected' WHERE item_id = ? AND status = 'pending'");
+        $closeClaims->execute([$row['item_id']]);
+
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        respond(['error' => 'Failed to complete handover verification.'], 500);
+    }
 
     respond(['success' => true, 'message' => 'Handover verified! Item marked as Claimed.']);
 }
@@ -624,7 +692,11 @@ if ($action === '' && $method === 'GET') {
     $userEm  = $user ? strtolower((string)$user['email']) : '';
     $isAdmin = $user && (($user['role'] ?? '') === 'admin');
 
-    $stmt = $pdo->query("SELECT * FROM items ORDER BY created_at DESC, id DESC");
+    // Keep active items at the top and claimed (resolved) items pinned to the bottom
+    $stmt = $pdo->query("
+        SELECT * FROM items
+        ORDER BY (status = 'resolved') ASC, created_at DESC, id DESC
+    ");
     $rows = $stmt->fetchAll();
 
     // Load claims visible to the current logged-in user (as finder, claimant, or admin)
@@ -669,12 +741,11 @@ if ($action === '' && $method === 'GET') {
             $item['image_url'] = null;
         }
 
-        // Blind Verification Privacy:
-        // Public users see whether a secret question exists (has_secret_question),
-        // but only the finder or an admin sees the secret_question text itself.
+        // Return secret_question to logged-in users so claimants see the prompt to answer,
+        // while keeping it hidden from logged-out visitors.
         $hasQuestion = !empty(trim((string)($item['secret_question'] ?? '')));
         $item['has_secret_question'] = $hasQuestion;
-        if (!$isOwner && !$isAdmin) {
+        if (!$user) {
             unset($item['secret_question']);
         }
 
@@ -757,7 +828,7 @@ if ($action === '' && $method === 'PUT') {
 
     if ($id <= 0) respond(['error' => 'Invalid item ID.'], 400);
 
-    $stmt = $pdo->prepare("SELECT id, user_id, reporter_email FROM items WHERE id = ?");
+    $stmt = $pdo->prepare("SELECT id, type, user_id, reporter_email FROM items WHERE id = ?");
     $stmt->execute([$id]);
     $item = $stmt->fetch();
 
@@ -771,8 +842,25 @@ if ($action === '' && $method === 'PUT') {
         respond(['error' => 'You do not have permission to mark this item as claimed.'], 403);
     }
 
-    $upd = $pdo->prepare("UPDATE items SET status = 'resolved', resolved_at = COALESCE(resolved_at, NOW()) WHERE id = ?");
-    $upd->execute([$id]);
+    // Found items must go through Claim Approval + 4-digit Handover PIN verification unless overridden by an admin
+    if ($item['type'] === 'found' && !$isAdmin) {
+        respond(['error' => 'Found items must be resolved by approving a claim and verifying the 4-digit Handover PIN.'], 400);
+    }
+
+    $pdo->beginTransaction();
+    try {
+        $upd = $pdo->prepare("UPDATE items SET status = 'resolved', resolved_at = COALESCE(resolved_at, NOW()) WHERE id = ?");
+        $upd->execute([$id]);
+
+        // Close out any leftover pending claims on this item
+        $closeClaims = $pdo->prepare("UPDATE claims SET status = 'rejected' WHERE item_id = ? AND status = 'pending'");
+        $closeClaims->execute([$id]);
+
+        $pdo->commit();
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        respond(['error' => 'Failed to update item status.'], 500);
+    }
 
     respond(['success' => true]);
 }
